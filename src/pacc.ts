@@ -27,6 +27,11 @@
  *
  * PACC has no port numbers: IMAP is on 993 and submission on 465, both
  * TLS from the start. A deployment on other ports gets no document.
+ *
+ * The document is checked against the schema in the draft's Appendix
+ * A. It leaves out info/help: its contact is for client developers and
+ * must not be shown to users, and the help link in the settings is for
+ * users.
  */
 
 import type { Config } from "./config.ts";
@@ -44,16 +49,13 @@ export function paccJson(cfg: Config): string {
 	const provider: Record<string, string> = { name: cfg.name };
 	if (cfg.shortName !== cfg.name)
 		provider.shortName = cfg.shortName;
-	const info: Record<string, unknown> = { provider };
-	if (cfg.help !== "")
-		info.help = { contact: [cfg.help] };
 	return JSON.stringify({
 		protocols: {
 			imap: { host: cfg.imap.host },
 			submit: { host: cfg.submission.host },
 		},
 		authentication: { password: true },
-		info,
+		info: { provider },
 	}, null, 2) + "\n";
 }
 

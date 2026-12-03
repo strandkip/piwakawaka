@@ -57,7 +57,8 @@ the repository:
 }
 ```
 
-- `name`, and optionally `shortName`: what people see.
+- `name`, and optionally `shortName`: what people see. PACC allows at
+  most 60 and 20 characters.
 - `domains`: the mail domains whose accounts live on these servers.
   Each gets `autoconfig.` and `ua-auto-config.` names on the Worker.
 - `alsoAnswerFor`, optional: other domains whose `autoconfig.` name
@@ -68,8 +69,7 @@ the repository:
 - `profilePrefix`: a reverse-DNS prefix for the Apple profiles'
   identifiers. Keep it fixed: changing it makes reinstalled profiles
   add a second account instead of replacing the first.
-- `help`, optional: a link shown as "Ask for help", and given in the
-  PACC document as the contact.
+- `help`, optional: a link shown on the page as "Ask for help".
 
 The login is the full address, in lower case.
 

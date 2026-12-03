@@ -18,7 +18,9 @@ resort.
 - `src/app.ts`: routing by host name and path, headers.
 - `src/autoconfig.ts`: Thunderbird's config-v1.1.xml.
 - `src/apple.ts`: the .mobileconfig profile.
-- `src/pacc.ts`: the PACC document and its TXT record.
+- `src/pacc.ts`: the PACC document and its TXT record, after
+  draft-ietf-mailmaint-pacc-05; the tests check it against the parts
+  of its Appendix A schema that it uses.
 - `src/records.ts`: the DNS records a domain needs.
 - `src/page.ts`: the form, the setup page and the stylesheet.
 - `tools/deploy-config.ts`: writes `deploy.json` for wrangler from
