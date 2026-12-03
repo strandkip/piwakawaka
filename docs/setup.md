@@ -39,27 +39,45 @@ that the signing key is out of reach of httpd and of any other CGI
 program:
 
     doas ln -s /etc/rc.d/slowcgi /etc/rc.d/slowcgi_piwakawaka
-    doas rcctl set slowcgi_piwakawaka flags -u _piwakawaka -s /var/www/run/piwakawaka.sock
     doas rcctl enable slowcgi_piwakawaka
+    doas rcctl set slowcgi_piwakawaka flags -u _piwakawaka -s /var/www/run/piwakawaka.sock
     doas rcctl start slowcgi_piwakawaka
+    ls -l /var/www/run
+
+Enable it before setting its flags: rcctl(8) sets flags only for a
+service that is enabled, and says so. Without the flags, rc.d takes the
+slowcgi that is already running for other CGI programs, if there is
+one, for this one, and `start` prints nothing. `piwakawaka.sock` must
+be in `/var/www/run`.
 
 ## 5. The certificate
 
-One certificate for all the names. In `/etc/acme-client.conf`:
+One certificate for all the names, with a key of its own, so that the
+key smtpd(8) uses never goes into the chroot. Its first name is the one
+an Apple device shows as "Signed by" when it installs a profile; the
+mail host's own name is the natural one, since that is the name people
+will see in their settings. In `/etc/acme-client.conf`:
 
-    domain autoconfig.example.org {
-        alternative names { ua-auto-config.example.org autoconfig.example.net ua-auto-config.example.net }
-        domain key "/etc/ssl/private/autoconfig.example.org.key"
-        domain full chain certificate "/etc/ssl/autoconfig.example.org.fullchain.pem"
+    domain mail-autoconfig {
+        domain name mail.example.com
+        alternative names { autoconfig.example.org ua-auto-config.example.org autoconfig.example.net ua-auto-config.example.net }
+        domain key "/etc/ssl/private/mail-autoconfig.key" ecdsa
+        domain full chain certificate "/etc/ssl/mail-autoconfig.fullchain.pem"
         sign with letsencrypt
     }
 
+`mail-autoconfig` is only a handle for acme-client; `domain name` sets
+the certificate's first name, so the mail host's own certificate can
+keep its handle.
+
 httpd must answer acme-client's challenges for every one of those names
-on port 80, as it does for the host's other names: add them to that
-server, as aliases. Then:
+on port 80. A request for a name no server lists goes to the first
+server on its port, so if the host's first port 80 server answers the
+challenges, nothing more is needed; otherwise add the names to it as
+aliases. Then:
 
     doas httpd -n && doas rcctl reload httpd
-    doas acme-client -v autoconfig.example.org
+    doas acme-client -v mail-autoconfig
 
 ## 6. httpd
 
@@ -93,7 +111,7 @@ document, so it changes whenever `name`, `short-name`, `imap` or
 In `/etc/daily.local`, after acme-client renews the certificate, reload
 httpd and copy it again:
 
-    if acme-client autoconfig.example.org; then
+    if acme-client mail-autoconfig; then
         rcctl reload httpd
         /usr/local/sbin/piwakawaka update
     fi
@@ -103,3 +121,6 @@ httpd and copy it again:
     ftp -o - https://autoconfig.example.org/records
 
 and open `https://autoconfig.example.org/` on a phone.
+
+Text pasted into ksh(1), as into a heredoc, loses its tabs, so use
+spaces in anything pasted into a configuration file this way.
