@@ -48,7 +48,7 @@
 		</dict>
 	</array>
 	<key>PayloadDisplayName</key>
-	<string>Example Mail: jo.bloggs@example.org</string>
+	<string>Example (jo.bloggs@example.org)</string>
 	<key>PayloadDescription</key>
 	<string>Adds the e-mail account jo.bloggs@example.org to Mail.</string>
 	<key>PayloadOrganization</key>
