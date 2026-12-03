@@ -942,10 +942,10 @@ mobileconfig(struct buf *b, const struct config *c, const struct address *a,
 	plist_true(b, "OutgoingPasswordSameAsIncomingPassword");
 	buf_puts(b, "\t\t</dict>\n\t</array>\n"
 	    "\t<key>PayloadDisplayName</key>\n\t<string>");
-	buf_esc(b, c->name);
-	buf_puts(b, ": ");
+	buf_esc(b, c->shortname);
+	buf_puts(b, " (");
 	buf_esc(b, a->full);
-	buf_puts(b, "</string>\n\t<key>PayloadDescription</key>\n"
+	buf_puts(b, ")</string>\n\t<key>PayloadDescription</key>\n"
 	    "\t<string>Adds the e-mail account ");
 	buf_esc(b, a->full);
 	buf_puts(b, " to Mail.</string>\n\t<key>PayloadOrganization</key>\n"
