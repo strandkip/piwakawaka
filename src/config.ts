@@ -37,7 +37,8 @@ export interface Server {
 export interface Config {
 	/* Shown to people: "Example Mail". */
 	name: string;
-	/* A short form, for small screens; defaults to name. */
+	/* At most 60 characters. */
+	/* A short form, for small screens; at most 20; defaults to name. */
 	shortName: string;
 	/* Mail domains whose accounts live on the servers below. */
 	domains: string[];
@@ -131,6 +132,9 @@ export function parseConfig(json: string | undefined): Config {
 		if (!known.includes(k))
 			throw new ConfigError(`unknown setting: ${k}`);
 	const name = str(o, "name");
+	/* PACC's limits (draft-ietf-mailmaint-pacc-05, section 4.4.1). */
+	if (name.length > 60)
+		throw new ConfigError("name: longer than 60 characters");
 	const cfg: Config = {
 		name,
 		shortName: str(o, "shortName", name),
@@ -141,6 +145,8 @@ export function parseConfig(json: string | undefined): Config {
 		profilePrefix: str(o, "profilePrefix"),
 		help: o.help === undefined ? "" : str(o, "help"),
 	};
+	if (cfg.shortName.length > 20)
+		throw new ConfigError("shortName: longer than 20 characters");
 	if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(cfg.profilePrefix))
 		throw new ConfigError("profilePrefix: expected reverse-DNS form");
 	for (const d of cfg.alsoAnswerFor)

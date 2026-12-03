@@ -81,6 +81,8 @@ test("config: refuses what is wrong", () => {
 		{ profilePrefix: "Example" },
 		{ name: "" },
 		{ name: "a\nb" },
+		{ name: "x".repeat(61) },
+		{ shortName: "x".repeat(21) },
 		{ alsoAnswerFor: ["example.org"] },
 		{ extra: true },
 	];
@@ -166,7 +168,6 @@ test("PACC document and its digest", async () => {
 		authentication: { password: true },
 		info: {
 			provider: { name: "Example Mail", shortName: "Example" },
-			help: { contact: ["mailto:help@example.org"] },
 		},
 	});
 	const d = await crypto.subtle.digest("SHA-256",
@@ -354,4 +355,61 @@ test("addresses with & and ' in them are escaped on the page", async () => {
 	    "https://autoconfig.example.org/setup?address=o'b%26c%40example.org")).text();
 	assert.ok(h.includes("<code>o&#39;b&amp;c@example.org</code>"));
 	assert.ok(!h.includes("o'b&c"));
+});
+
+/*
+ * The parts of draft-ietf-mailmaint-pacc-05's Appendix A schema that
+ * this document uses, checked by hand: no JSON Schema library, since
+ * there are no dependencies.
+ */
+function paccSchemaErrors(doc: unknown): string[] {
+	const errs: string[] = [];
+	const obj = (v: unknown): v is Record<string, unknown> =>
+	    typeof v === "object" && v !== null && !Array.isArray(v);
+	if (!obj(doc))
+		return ["not an object"];
+	for (const k of ["protocols", "info"])
+		if (!(k in doc))
+			errs.push(`missing ${k}`);
+	const p = doc.protocols;
+	if (!obj(p))
+		errs.push("protocols: not an object");
+	else
+		for (const [k, v] of Object.entries(p)) {
+			if (["imap", "pop3", "submit", "managesieve"].includes(k)) {
+				if (!obj(v) || typeof v.host !== "string" ||
+				    !/^[a-z0-9.-]+$/i.test(v.host))
+					errs.push(`protocols.${k}: needs a host name`);
+			} else if (!["jmap", "caldav", "carddav", "webdav"].includes(k))
+				errs.push(`protocols.${k}: unknown protocol`);
+		}
+	const a = doc.authentication;
+	if (a !== undefined && (!obj(a) || typeof a.password !== "boolean"))
+		errs.push("authentication: needs password, a boolean");
+	const i = doc.info;
+	if (!obj(i) || !obj(i.provider))
+		errs.push("info.provider: missing");
+	else {
+		const pr = i.provider;
+		if (typeof pr.name !== "string" || pr.name.length < 1 ||
+		    pr.name.length > 60)
+			errs.push("info.provider.name: 1 to 60 characters");
+		if (pr.shortName !== undefined && (typeof pr.shortName !==
+		    "string" || pr.shortName.length < 1 || pr.shortName.length > 20))
+			errs.push("info.provider.shortName: 1 to 20 characters");
+	}
+	return errs;
+}
+
+test("the PACC document fits the draft's schema", () => {
+	for (const c of [CONF, { ...CONF, shortName: undefined },
+	    { ...CONF, name: "x".repeat(60), shortName: "y".repeat(20) }])
+		assert.deepEqual(paccSchemaErrors(JSON.parse(
+		    paccJson(parseConfig(JSON.stringify(c))))), []);
+	/* And the checker itself notices what is wrong. */
+	assert.notDeepEqual(paccSchemaErrors({ protocols: { submission:
+	    { host: "x" } }, info: { provider: { name: "x" } } }), []);
+	assert.notDeepEqual(paccSchemaErrors({ protocols: {},
+	    authentication: {}, info: { provider: { name: "x" } } }), []);
+	assert.notDeepEqual(paccSchemaErrors({ protocols: {} }), []);
 });
