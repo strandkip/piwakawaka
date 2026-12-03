@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Set up your e-mail: Example Mail</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+<h1>Set up your example.net e-mail</h1>
+<p>Type your e-mail address, and this page will tell you how to add it
+to your phone, tablet or computer.</p>
+<form method="get" action="/setup">
+<label for="address">Your e-mail address</label>
+<input type="email" id="address" name="address" required
+ autocomplete="email" autocapitalize="none" spellcheck="false"
+ placeholder="you@example.net" value="">
+<label for="name">Your name <span class="muted">(optional)</span></label>
+<input type="text" id="name" name="name" autocomplete="name"
+ maxlength="64">
+<p class="muted">Your name is what people see when you send them mail.</p>
+<button type="submit">Show me how</button>
+</form>
+<p class="muted">Stuck? <a href="mailto:help@example.org">Ask for help</a>.</p>
+</main>
+</body>
+</html>

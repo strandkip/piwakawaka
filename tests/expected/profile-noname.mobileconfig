@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>PayloadType</key>
+			<string>com.apple.mail.managed</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>PayloadIdentifier</key>
+			<string>org.example.mail.9ef4bce81a780d41.account</string>
+			<key>PayloadUUID</key>
+			<string>6295DFE4-9C67-8F21-95CF-C19A657BB15A</string>
+			<key>PayloadDisplayName</key>
+			<string>jo@example.net</string>
+			<key>EmailAccountType</key>
+			<string>EmailTypeIMAP</string>
+			<key>EmailAccountDescription</key>
+			<string>jo@example.net</string>
+			<key>EmailAddress</key>
+			<string>jo@example.net</string>
+			<key>IncomingMailServerHostName</key>
+			<string>mail.example.com</string>
+			<key>IncomingMailServerPortNumber</key>
+			<integer>993</integer>
+			<key>IncomingMailServerUseSSL</key>
+			<true/>
+			<key>IncomingMailServerAuthentication</key>
+			<string>EmailAuthPassword</string>
+			<key>IncomingMailServerUsername</key>
+			<string>jo@example.net</string>
+			<key>OutgoingMailServerHostName</key>
+			<string>mail.example.com</string>
+			<key>OutgoingMailServerPortNumber</key>
+			<integer>465</integer>
+			<key>OutgoingMailServerUseSSL</key>
+			<true/>
+			<key>OutgoingMailServerAuthentication</key>
+			<string>EmailAuthPassword</string>
+			<key>OutgoingMailServerUsername</key>
+			<string>jo@example.net</string>
+			<key>OutgoingPasswordSameAsIncomingPassword</key>
+			<true/>
+		</dict>
+	</array>
+	<key>PayloadDisplayName</key>
+	<string>Example Mail: jo@example.net</string>
+	<key>PayloadDescription</key>
+	<string>Adds the e-mail account jo@example.net to Mail.</string>
+	<key>PayloadOrganization</key>
+	<string>Example Mail</string>
+	<key>PayloadIdentifier</key>
+	<string>org.example.mail.9ef4bce81a780d41</string>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>44CCAB43-5F7A-8EDF-B661-43DB42B47734</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+</dict>
+</plist>

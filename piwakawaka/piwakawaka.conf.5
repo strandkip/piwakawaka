@@ -1,0 +1,106 @@
+.\" Copyright (c) 2026 Joe Abley
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.\" Where any part of this software is not protected by copyright, the
+.\" author claims no rights in it, and anyone may use, copy, modify and
+.\" distribute it for any purpose without restriction. The disclaimer
+.\" above applies to it too.
+.\"
+.Dd December 3, 2026
+.Dt PIWAKAWAKA.CONF 5
+.Os
+.Sh NAME
+.Nm piwakawaka.conf
+.Nd settings for piwakawaka.cgi
+.Sh DESCRIPTION
+.Nm
+holds the settings for
+.Xr piwakawaka.cgi 8 .
+.Xr piwakawaka 8
+copies it to where the CGI can read it; run
+.Ic piwakawaka update
+after changing it.
+The mail domains are not listed here: they come from
+.Xr smtpd 8 Ns 's
+passwd table.
+.Pp
+Each line is a keyword and its value, separated by blanks.
+Empty lines, and lines starting with
+.Ql # ,
+are ignored.
+Values are UTF-8, with no control characters, and at most 200 bytes.
+.Bl -tag -width Ds
+.It Ic name Ar text
+What people see as the provider of their mail, at most 60 characters.
+Required.
+.It Ic short-name Ar text
+A shorter form, for small screens, at most 20 characters.
+The default is
+.Ic name ,
+which must then be short enough itself.
+.It Ic imap Ar host
+The IMAP server, with TLS on port 993.
+Required.
+.It Ic submission Ar host
+The submission server, with TLS on port 465.
+Required.
+.It Ic profile-prefix Ar prefix
+A reverse-DNS prefix, such as
+.Ql com.example ,
+for the identifiers in Apple profiles.
+Required.
+Keep it fixed: with a new one, a profile installed again adds a second
+account instead of replacing the first.
+.It Ic help Ar URL
+A link shown on every page as
+.Dq Ask for help .
+.It Ic certificate Ar file
+.It Ic key Ar file
+A certificate, followed by its chain, and its key, in PEM, to sign Apple
+profiles with; one with a name the people installing them will
+recognise, such as the one
+.Xr httpd 8
+uses for the autoconfig names.
+Give both or neither.
+Without them, profiles go unsigned, and devices call them unverified.
+.El
+.Pp
+The PACC document is made from
+.Ic name ,
+.Ic short-name ,
+.Ic imap
+and
+.Ic submission ,
+and its digest is in DNS: after changing any of them, update each
+domain's TXT record from
+.Ic piwakawaka records .
+.Sh FILES
+.Bl -tag -width Ds -compact
+.It Pa /etc/piwakawaka.conf
+.It Pa /usr/local/share/examples/piwakawaka/piwakawaka.conf
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+name		Example Mail
+short-name	Example
+imap		mail.example.com
+submission	mail.example.com
+profile-prefix	com.example
+help		mailto:help@example.com
+certificate	/etc/ssl/autoconfig.example.org.fullchain.pem
+key		/etc/ssl/private/autoconfig.example.org.key
+.Ed
+.Sh SEE ALSO
+.Xr piwakawaka 8 ,
+.Xr piwakawaka.cgi 8

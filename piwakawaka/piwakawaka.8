@@ -1,0 +1,111 @@
+.\" Copyright (c) 2026 Joe Abley
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.\" Where any part of this software is not protected by copyright, the
+.\" author claims no rights in it, and anyone may use, copy, modify and
+.\" distribute it for any purpose without restriction. The disclaimer
+.\" above applies to it too.
+.\"
+.Dd December 3, 2026
+.Dt PIWAKAWAKA 8
+.Os
+.Sh NAME
+.Nm piwakawaka
+.Nd prepare piwakawaka.cgi, and print the DNS records it needs
+.Sh SYNOPSIS
+.Nm
+.Op Fl C Ar chroot
+.Op Fl f Ar file
+.Op Fl t Ar passwd
+.Cm update
+.Nm
+.Op Fl C Ar chroot
+.Cm records
+.Op Ar domain ...
+.Sh DESCRIPTION
+.Xr piwakawaka.cgi 8
+runs chrooted, as its own user, and can read nothing outside its
+chroot.
+.Nm
+gives it what it needs, and must be run as root.
+.Bl -tag -width Ds
+.It Cm update
+Copies the settings,
+.Xr piwakawaka.conf 5 ,
+into the chroot, with the list of mail domains, which it takes from the
+domain part of every login in
+.Xr smtpd 8 Ns 's
+passwd table.
+Only the domains go in, never the logins or their passwords.
+If the settings name a certificate and key, it copies those too, for
+signing Apple profiles; if they do not, it removes any copies.
+The files are readable by root and group
+.Dq _piwakawaka
+alone.
+.Pp
+It then asks
+.Xr piwakawaka.cgi 8
+for a profile, in its chroot, and if the answer is not right, prints
+what went wrong and exits 1.
+It prints nothing when all is well.
+.Pp
+Run it after changing the settings, after adding an account in a new
+domain, and after the certificate is renewed, for example from
+.Pa /etc/daily.local ,
+after
+.Xr acme-client 1 .
+.It Cm records
+Prints, for each
+.Ar domain ,
+or for every mail domain if none are given, the DNS records that its
+zone needs, in zone file form: a TXT record holding the SHA-256 digest
+of the PACC document, and SRV records after RFC 6186.
+The digest changes whenever the settings it covers do, and the TXT
+record must change with it.
+.El
+.Pp
+The options are for testing, and name other places:
+.Bl -tag -width Ds
+.It Fl C Ar chroot
+The chroot, instead of
+.Pa /var/piwakawaka .
+.It Fl f Ar file
+The settings, instead of
+.Pa /etc/piwakawaka.conf .
+.It Fl t Ar passwd
+The passwd table, instead of
+.Pa /etc/mail/passwd .
+.El
+.Sh FILES
+.Bl -tag -width Ds -compact
+.It Pa /etc/piwakawaka.conf
+The settings.
+.It Pa /etc/mail/passwd
+.Xr smtpd 8 Ns 's
+logins, from which the mail domains come.
+.It Pa /var/piwakawaka/etc/
+What
+.Xr piwakawaka.cgi 8
+reads.
+.El
+.Sh EXIT STATUS
+.Ex -std
+.Sh SEE ALSO
+.Xr piwakawaka.conf 5 ,
+.Xr table 5 ,
+.Xr piwakawaka.cgi 8 ,
+.Xr smtpd 8
+.Sh AUTHORS
+.An Joe Abley ,
+with an AI model (Claude, by Anthropic).

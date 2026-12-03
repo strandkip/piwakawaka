@@ -1,0 +1,170 @@
+.\" Copyright (c) 2026 Joe Abley
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.\" Where any part of this software is not protected by copyright, the
+.\" author claims no rights in it, and anyone may use, copy, modify and
+.\" distribute it for any purpose without restriction. The disclaimer
+.\" above applies to it too.
+.\"
+.Dd December 3, 2026
+.Dt PIWAKAWAKA.CGI 8
+.Os
+.Sh NAME
+.Nm piwakawaka.cgi
+.Nd mail account autoconfiguration
+.Sh SYNOPSIS
+.Nm /var/piwakawaka/cgi-bin/piwakawaka.cgi
+.Sh DESCRIPTION
+.Nm
+tells mail programs, and the people using them, how to reach a mail
+account on this host.
+.Xr slowcgi 8
+runs it for
+.Xr httpd 8 ,
+as the user
+.Dq _piwakawaka ,
+chrooted to that user's home,
+.Pa /var/piwakawaka .
+For each mail domain
+.Ar D
+that
+.Xr piwakawaka 8
+has listed, it answers on two names:
+.Bl -tag -width Ds
+.It Pa https://autoconfig. Ns Ar D Ns Pa /
+A page that asks for an e-mail address, and then says how to add that
+account to the device in use, in words meant for people who do not
+know what IMAP is.
+.It Pa https://autoconfig. Ns Ar D Ns Pa /profile?address= Ns Ar A
+An Apple configuration profile that adds account
+.Ar A
+to an iPhone, iPad or Mac.
+It holds no password: the device asks for it.
+If
+.Xr piwakawaka 8
+has given
+.Nm
+a certificate and key, the profile is signed with them.
+.It Pa https://autoconfig. Ns Ar D Ns Pa /mail/config-v1.1.xml
+The file that Thunderbird, and many other mail programs, fetch when
+someone types an address.
+.It Pa https://ua-auto-config. Ns Ar D Ns Pa /.well-known/user-agent-configuration.json
+The same settings in the newer PACC format.
+.It Pa https://autoconfig. Ns Ar D Ns Pa /records
+The DNS records that
+.Ar D Ns 's
+zone needs, as
+.Ic piwakawaka records
+prints them.
+.El
+.Pp
+Every address in a listed domain gets the same answer, whether or not
+it has an account, so that
+.Nm
+cannot be used to find out which accounts exist.
+Only TLS from the start is offered: IMAP on port 993 and submission on
+port 465.
+The login is the full address, in lower case.
+.Pp
+.Nm
+reads
+.Pa /etc/piwakawaka.conf ,
+.Pa /etc/domains ,
+.Pa /etc/signing.crt
+and
+.Pa /etc/signing.key
+inside its chroot, all put there by
+.Xr piwakawaka 8 .
+It writes nothing, keeps nothing, sets no cookies, and its pages carry
+no JavaScript.
+If its settings are wrong it answers every request with 500 and a line
+saying what is wrong.
+.Sh FILES
+.Bl -tag -width Ds -compact
+.It Pa /var/piwakawaka/etc/
+What
+.Xr piwakawaka 8
+gives
+.Nm .
+.It Pa /var/www/run/piwakawaka.sock
+The socket of its
+.Xr slowcgi 8
+instance.
+.El
+.Sh EXAMPLES
+A second instance of
+.Xr slowcgi 8 ,
+as
+.Xr rcctl 8
+suggests, runs
+.Nm
+as its own user, so that neither
+.Xr httpd 8
+nor other CGI programs can read the signing key:
+.Bd -literal -offset indent
+# ln -s /etc/rc.d/slowcgi /etc/rc.d/slowcgi_piwakawaka
+# rcctl set slowcgi_piwakawaka flags \e
+    -u _piwakawaka -s /var/www/run/piwakawaka.sock
+# rcctl enable slowcgi_piwakawaka
+# rcctl start slowcgi_piwakawaka
+.Ed
+.Pp
+In
+.Xr httpd.conf 5 ,
+one server takes all the names, with the others as aliases:
+.Bd -literal -offset indent
+server "autoconfig.example.org" {
+	alias "ua-auto-config.example.org"
+	listen on * tls port 443
+	tls {
+		certificate "/etc/ssl/autoconfig.example.org.fullchain.pem"
+		key "/etc/ssl/private/autoconfig.example.org.key"
+	}
+	location "/*" {
+		fastcgi socket "/run/piwakawaka.sock"
+		root "/cgi-bin/piwakawaka.cgi"
+	}
+}
+.Ed
+.Sh SEE ALSO
+.Xr piwakawaka.conf 5 ,
+.Xr httpd 8 ,
+.Xr piwakawaka 8 ,
+.Xr slowcgi 8
+.Sh STANDARDS
+.Rs
+.%A B. Bucksch
+.%T Mail Autoconfig
+.%R draft-ietf-mailmaint-autoconfig
+.Re
+.Pp
+.Rs
+.%A D. Eggert
+.%A B. Bucksch
+.%A M. Diephouse
+.%T Automatic Configuration of Email, Calendar, and Contact Server Settings
+.%R draft-ietf-mailmaint-pacc-05
+.%D December 2026
+.Re
+.Pp
+.Rs
+.%A K. Moore
+.%A C. Newman
+.%T Cleartext Considered Obsolete: Use of Transport Layer Security (TLS) for Email Submission and Access
+.%R RFC 8314
+.%D January 2018
+.Re
+.Sh AUTHORS
+.An Joe Abley ,
+with an AI model (Claude, by Anthropic).
