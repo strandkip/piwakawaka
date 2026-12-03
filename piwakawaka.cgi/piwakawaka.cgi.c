@@ -738,9 +738,10 @@ sha256(const void *p, size_t n, unsigned char *md)
 static void
 uuid_for(const char *name, char *out)
 {
-	unsigned char	 md[EVP_MAX_MD_SIZE];
-	char		*o = out;
-	int		 i;
+	static const char	 hex[] = "0123456789ABCDEF";
+	unsigned char		 md[EVP_MAX_MD_SIZE];
+	char			*o = out;
+	int			 i;
 
 	sha256(name, strlen(name), md);
 	md[6] = (md[6] & 0x0f) | 0x80;
@@ -748,8 +749,10 @@ uuid_for(const char *name, char *out)
 	for (i = 0; i < 16; i++) {
 		if (i == 4 || i == 6 || i == 8 || i == 10)
 			*o++ = '-';
-		o += sprintf(o, "%02X", md[i]);
+		*o++ = hex[md[i] >> 4];
+		*o++ = hex[md[i] & 0x0f];
 	}
+	*o = '\0';
 }
 
 /*
