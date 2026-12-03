@@ -2,7 +2,8 @@
 
 Read the [Strandkip conventions](https://github.com/strandkip/conventions)
 first. This file covers what is specific to piwakawaka. The design is
-in [docs/decisions/0001-design.md](docs/decisions/0001-design.md).
+in [docs/decisions/0002-cgi-on-the-mail-host.md](docs/decisions/0002-cgi-on-the-mail-host.md),
+which replaces most of 0001.
 
 ## What it is for
 
@@ -14,40 +15,51 @@ resort.
 
 ## Layout
 
-- `src/config.ts`: the `CONFIG` settings, checked; addresses, checked.
-- `src/app.ts`: routing by host name and path, headers.
-- `src/autoconfig.ts`: Thunderbird's config-v1.1.xml.
-- `src/apple.ts`: the .mobileconfig profile.
-- `src/pacc.ts`: the PACC document and its TXT record, after
-  draft-ietf-mailmaint-pacc-05; the tests check it against the parts
-  of its Appendix A schema that it uses.
-- `src/records.ts`: the DNS records a domain needs.
-- `src/page.ts`: the form, the setup page and the stylesheet.
-- `tools/deploy-config.ts`: writes `deploy.json` for wrangler from
-  `CONFIG`, and prints the records.
-- `test/app.test.ts`: the tests.
+- `piwakawaka.cgi/piwakawaka.cgi.c`: the CGI, style(9). Settings,
+  domains, routing by host name and path, the pages, Thunderbird's
+  config-v1.1.xml, the PACC document and its TXT record, the Apple
+  profile and its signature.
+- `piwakawaka/piwakawaka.sh`: the root side, POSIX sh: `update` fills
+  the chroot, `records` prints DNS records by asking the CGI.
+- `piwakawaka.conf`, `httpd.conf`: examples, installed under
+  `/usr/local/share/examples/piwakawaka`.
+- `tests/run-tests.sh`: the tests, POSIX sh, TAP. `tests/expected`:
+  replies byte for byte.
+- `docs/setup.md`: installing it on a mail host.
 
 ## Rules learnt so far
 
-- No real host names or domains in the repository: they live in the
-  `CONFIG` secret (conventions; decision 0001). Tests and examples use
-  example.org, example.net and example.com.
+- No real host names or domains in the repository (conventions). Tests
+  and examples use example.org, example.net and example.com. The real
+  settings live on the mail host.
+- `tests/expected` is what the Worker served. A change to one of those
+  files is a change people will see: make it on purpose, never just to
+  get the tests passing.
 - The PACC document is built from the settings alone, byte for byte the
   same on every request, because its SHA-256 is in DNS. Anything that
   varies per request must stay out of it. A settings change means a new
   TXT record.
 - Apple profile identifiers and UUIDs come from the address and
-  `profilePrefix`, so a profile installed again replaces the old one.
+  `profile-prefix`, so a profile installed again replaces the old one.
   Do not add anything per-request to them.
+- Every address in a served domain gets the same answer, account or no
+  account. Never read the logins themselves: the chroot holds domains
+  only.
+- The CGI runs as `_piwakawaka` under its own slowcgi, chrooted to
+  `/var/piwakawaka`, so that the signing key is out of httpd's reach.
+  httpd does not need the CGI in its own chroot: it splits the path
+  without it, and slowcgi execs SCRIPT_FILENAME inside its own chroot
+  (read in httpd's server_fcgi.c and slowcgi.c, December 2026).
 - No JavaScript in any page, and the Content-Security-Policy says so.
-- The tests run under plain Node.js with type stripping: erasable
-  TypeScript only, imports name the `.ts` file, no runtime
-  dependencies.
+- `piwakawaka` runs as root, so nothing in the environment may change
+  where it reads or writes; its test options are explicit flags.
 
 ## Build and test
 
-    make test      # Node.js 22.6 or later, nothing else
-    npm ci && make check
+    make test      # also: dash and bash --posix tests/run-tests.sh
+    make lint
 
-CI runs `make check` on every pull request and push, and deploys `main`
-with the `CONFIG` secret when the tests pass.
+Off OpenBSD, pledge and unveil are no-ops, so test on OpenBSD before a
+release. For memory errors, run the tests with
+`CC="gcc -g -O1 -fsanitize=address,undefined"`. CI runs the tests on
+Ubuntu under sh, dash and bash --posix, with gcc and clang.

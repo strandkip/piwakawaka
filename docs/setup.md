@@ -1,74 +1,105 @@
-# Deploying piwakawaka
+# Setting up piwakawaka
 
-This takes piwakawaka from nothing to answering for your mail domains.
-It is done once; after that, every push to `main` that passes the tests
-is deployed by GitHub Actions. The mail domains' zones must be on the
-same Cloudflare account. Nothing here needs wrangler on your own
-machine. Cloudflare's dashboard changes often, so expect the odd menu
-to have moved.
+From nothing to answering for your mail domains, on an OpenBSD mail host
+that already runs httpd(8) with TLS and acme-client(1). Run each step as
+yourself, with doas where it says so. The names below are examples:
+`example.org` and `example.net` are the mail domains, and
+`mail.example.com` is the mail host.
 
-## 1. Write the settings
+## 1. The user, and the programs
 
-Write the `CONFIG` JSON described in the README, for your domains and
-servers, and keep a copy somewhere private: GitHub will not show it
-back once it is a secret. Check it, and see the DNS records it implies,
-with Node.js on any machine with a copy of the repository:
+    doas useradd -c piwakawaka -d /var/piwakawaka -s /sbin/nologin _piwakawaka
+    make
+    doas make install
 
-    CONFIG='{ ... }' make records
+`make install` makes `/var/piwakawaka`, puts the CGI in its `cgi-bin`,
+the script in `/usr/local/sbin`, and an example `/etc/piwakawaka.conf`
+if there is none.
 
-## 2. Remove anything already at those names
+## 2. The settings
 
-Each mail domain gets `autoconfig.DOMAIN` and `ua-auto-config.DOMAIN`.
-Cloudflare refuses a Worker custom domain where a DNS record of that
-name exists, or another Worker has it. For each domain, in the zone's
-**DNS**, **Records**, delete any `autoconfig` or `ua-auto-config`
-record, and in **Workers & Pages** remove those names from any older
-Worker (its **Settings**, **Domains & Routes**). Until the first deploy
-finishes, those names answer nothing.
+Edit `/etc/piwakawaka.conf`, as piwakawaka.conf(5) describes. Leave out
+`certificate` and `key` until step 5 has made them.
 
-## 3. Make an API token
+## 3. The names
 
-1. At https://dash.cloudflare.com/profile/api-tokens, click **Create
-   Token**, and use the **Edit Cloudflare Workers** template.
-2. Under **Account Resources**, choose your account. Under **Zone
-   Resources**, choose **Specific zone** for each mail domain's zone
-   (click **Add more** for the second and later).
-3. Click **Continue to summary**, then **Create Token**, and copy it:
-   it is shown once.
+Each mail domain needs two names leading to the mail host:
+`autoconfig.example.org` and `ua-auto-config.example.org`, and the same
+for `example.net`. A CNAME to the mail host's own name is simplest. If
+the zone is on Cloudflare, make them **DNS only**, not proxied: the
+proxy would answer for them itself.
 
-If the first deploy fails while adding the custom domains with a
-permissions error, edit the token and add **Zone**, **DNS**, **Edit**
-for the same zones.
+If an older service already answers on any of those names, remove it
+first.
 
-## 4. Give GitHub the token, the account ID and the settings
+## 4. The slowcgi instance
 
-1. Open https://github.com/strandkip/piwakawaka/settings/secrets/actions.
-2. Click **New repository secret**. Name it `CLOUDFLARE_API_TOKEN`,
-   paste the token, and click **Add secret**.
-3. Again for `CLOUDFLARE_ACCOUNT_ID`: the 32 hexadecimal digits after
-   `dash.cloudflare.com/` in the address bar of any dashboard page.
-4. Again for `CONFIG`: the JSON from step 1.
+piwakawaka.cgi runs under a slowcgi(8) of its own, as `_piwakawaka`, so
+that the signing key is out of reach of httpd and of any other CGI
+program:
 
-## 5. Merge, and watch it deploy
+    doas ln -s /etc/rc.d/slowcgi /etc/rc.d/slowcgi_piwakawaka
+    doas rcctl set slowcgi_piwakawaka flags -u _piwakawaka -s /var/www/run/piwakawaka.sock
+    doas rcctl enable slowcgi_piwakawaka
+    doas rcctl start slowcgi_piwakawaka
 
-Merge to `main`, then open the repository's **Actions** tab. The **CI**
-run's **test** job runs first, then **deploy**. When it is green,
-`https://autoconfig.DOMAIN/` should show the form.
+## 5. The certificate
 
-## 6. Add the DNS records
+One certificate for all the names. In `/etc/acme-client.conf`:
 
-For each domain, add the records `make records` printed, in the zone's
-**DNS**, **Records**: the TXT record at `_ua-auto-config`, and the SRV
-records. Cloudflare's form asks for SRV records field by field:
-priority, weight, port and target, in that order in the printed line.
+    domain autoconfig.example.org {
+        alternative names { ua-auto-config.example.org autoconfig.example.net ua-auto-config.example.net }
+        domain key "/etc/ssl/private/autoconfig.example.org.key"
+        domain full chain certificate "/etc/ssl/autoconfig.example.org.fullchain.pem"
+        sign with letsencrypt
+    }
 
-Whenever `CONFIG` changes, the PACC record's digest changes too: run
-`make records` again, or open `https://autoconfig.DOMAIN/records`, and
-update the TXT record.
+httpd must answer acme-client's challenges for every one of those names
+on port 80, as it does for the host's other names: add them to that
+server, as aliases. Then:
 
-## Adding a domain later
+    doas httpd -n && doas rcctl reload httpd
+    doas acme-client -v autoconfig.example.org
 
-Add it to `domains` in the `CONFIG` secret, do step 2 for it, add its
-zone to the token (step 3), re-run the latest **CI** run on `main`
-(**Actions**, the run, **Re-run all jobs**) to deploy, and add its
-records (step 6).
+## 6. httpd
+
+Add the server in `/usr/local/share/examples/piwakawaka/httpd.conf` to
+`/etc/httpd.conf`, with your names, listening as your other TLS servers
+do. Then:
+
+    doas httpd -n && doas rcctl reload httpd
+
+## 7. Sign, and start
+
+Add `certificate` and `key` to `/etc/piwakawaka.conf`, naming the files
+from step 5, then:
+
+    doas piwakawaka update
+
+It prints nothing if all is well. If it complains, fix what it says and
+run it again.
+
+## 8. The DNS records
+
+    doas piwakawaka records
+
+prints a TXT record and five SRV records for each domain. Add them to
+each zone as they are. The TXT record holds a digest of the PACC
+document, so it changes whenever `name`, `short-name`, `imap` or
+`submission` do: run this again after changing any of them.
+
+## 9. Renewals
+
+In `/etc/daily.local`, after acme-client renews the certificate, reload
+httpd and copy it again:
+
+    if acme-client autoconfig.example.org; then
+        rcctl reload httpd
+        /usr/local/sbin/piwakawaka update
+    fi
+
+## 10. Try it
+
+    ftp -o - https://autoconfig.example.org/records
+
+and open `https://autoconfig.example.org/` on a phone.

@@ -1,9 +1,9 @@
 # piwakawaka
 
 Helps people add a mail account to their phone, tablet or computer
-without being told about IMAP, ports or server names. It is a
-Cloudflare Worker that a small mail host puts in front of its mail
-domains, and it gives every kind of client what that client looks for:
+without being told about IMAP, ports or server names. It is a small CGI
+program for OpenBSD's httpd, run on the mail host itself, and it gives
+every kind of client what that client looks for:
 
 - **Thunderbird and friends** (Thunderbird, Thunderbird for Android,
   Evolution, KMail, FairEmail and others) fetch
@@ -12,6 +12,8 @@ domains, and it gives every kind of client what that client looks for:
 - **iPhone, iPad and Mac** look nothing up. For them,
   `https://autoconfig.DOMAIN/` is a page that asks for the address and
   hands over a configuration profile: tap, install, type the password.
+  The profile can be signed, with the certificate the host already has
+  for those names.
 - **PACC** (draft-ietf-mailmaint-pacc), the IETF's newer scheme, gets
   its JSON document at `https://ua-auto-config.DOMAIN/`, vouched for by
   a TXT record. No client is known to use it yet.
@@ -24,73 +26,64 @@ The pīwakawaka is the New Zealand fantail, which follows people about
 in the bush, a metre away. It is after the insects they disturb, but it
 looks like help.
 
+## How it fits together
+
+- `piwakawaka.cgi`, in C, answers the requests. slowcgi(8) runs it as
+  its own user, `_piwakawaka`, chrooted to `/var/piwakawaka`, where it
+  can read only what it has been given. It is pledged to `stdio rpath`
+  and unveiled to that.
+- `piwakawaka`, a POSIX sh script run as root, gives it that: the
+  settings from `/etc/piwakawaka.conf`, the mail domains, taken from the
+  logins in smtpd's `/etc/mail/passwd` (the domains only, never the
+  logins or their hashes), and the certificate and key that sign
+  profiles. `piwakawaka records` prints the DNS records each domain
+  needs.
+
+So a new domain needs no change to piwakawaka at all: once it has a
+login in `passwd`, `piwakawaka update` picks it up. It still needs its
+two names in DNS, in the certificate and in httpd.conf.
+
+Every address in a served domain gets the same answer, whether or not
+it has an account, so the pages cannot be used to find out which
+accounts exist.
+
 ## What it offers, and what it does not
 
-Only TLS from the start: IMAP on 993 and submission on 465 by default
-(RFC 8314). It is the one arrangement every format here can express,
-PACC included, and it leaves no plain-text step to strip. Passwords are
-ordinary passwords; the profile carries none, and the device asks for
-it while installing. One set of servers serves every domain.
+Only TLS from the start: IMAP on 993 and submission on 465 (RFC 8314).
+It is the one arrangement every format here can express, PACC included,
+and it leaves no plain-text step to strip. Passwords are ordinary
+passwords, and the login is the full address. The profile carries no
+password; the device asks for it while installing. One set of servers
+serves every domain.
 
-The Apple profile is not signed yet, so devices call it unverified.
-The page says so, in words meant not to alarm.
+Nothing is logged or kept: no cookies, no JavaScript.
 
-Nothing is logged or kept: no cookies, no JavaScript, and Workers
-logging is off.
+## Installing
 
-## Settings
+On OpenBSD, with httpd already serving something over TLS, and
+acme-client getting its certificates.
+[docs/setup.md](docs/setup.md) goes through it step by step.
 
-The Worker reads its settings from one variable, `CONFIG`, as JSON. In
-a deployment that is a GitHub secret, so that no real host name is in
-the repository:
+    doas useradd -c piwakawaka -d /var/piwakawaka -s /sbin/nologin _piwakawaka
+    make && doas make install
 
-```json
-{
-  "name": "Example Mail",
-  "shortName": "Example",
-  "domains": ["example.org", "example.net"],
-  "alsoAnswerFor": ["example.com"],
-  "imap": { "host": "mail.example.com", "port": 993 },
-  "submission": { "host": "mail.example.com", "port": 465 },
-  "profilePrefix": "org.example",
-  "help": "mailto:help@example.org"
-}
-```
-
-- `name`, and optionally `shortName`: what people see. PACC allows at
-  most 60 and 20 characters.
-- `domains`: the mail domains whose accounts live on these servers.
-  Each gets `autoconfig.` and `ua-auto-config.` names on the Worker.
-- `alsoAnswerFor`, optional: other domains whose `autoconfig.` name
-  should answer for the mail domains. Thunderbird, having found nothing
-  at the mail domain, tries the base domain of its MX host.
-- `imap` and `submission`: host, and port if not 993 and 465. With other
-  ports there is no PACC document, since PACC cannot say so.
-- `profilePrefix`: a reverse-DNS prefix for the Apple profiles'
-  identifiers. Keep it fixed: changing it makes reinstalled profiles
-  add a second account instead of replacing the first.
-- `help`, optional: a link shown on the page as "Ask for help".
-
-The login is the full address, in lower case.
-
-## DNS
-
-`make records`, with `CONFIG` set, prints what each mail domain's zone
-needs: the PACC TXT record, whose digest changes whenever the settings
-do, and the SRV records. So does `https://autoconfig.DOMAIN/records`.
-The Worker's own names are made by Cloudflare when it is deployed.
+Then fill in `/etc/piwakawaka.conf` (piwakawaka.conf(5)), set up the
+slowcgi instance and httpd as piwakawaka.cgi(8) shows, and run
+`doas piwakawaka update`.
 
 ## Building and testing
 
-    make test      # Node.js 22.6 or later, nothing else
-    npm ci && make check
+    make test      # the tests, and the licence check
+    make lint      # the manual pages, with mandoc
 
-`make check` also type-checks and bundles the Worker. `make dev` runs it
-locally with example settings; ask it for a domain with a Host header:
+The tests need a C compiler, OpenSSL or LibreSSL, openssl(1) and a
+POSIX shell, and run on Linux as well as OpenBSD. Run them under `dash`
+and `bash --posix` as well as `sh`: `sh tests/run-tests.sh`. Some of
+the tests of `piwakawaka` itself are skipped when run as root.
 
-    curl -H 'Host: autoconfig.example.org' http://localhost:8787/
-
-Deploying is described in [docs/setup.md](docs/setup.md).
+`tests/expected` holds replies byte for byte, as the first version of
+piwakawaka, a Cloudflare Worker, gave them. A change to one of them is a
+change that people will see.
 
 ## Problems and suggestions
 

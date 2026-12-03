@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>PayloadType</key>
+			<string>com.apple.mail.managed</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>PayloadIdentifier</key>
+			<string>org.example.mail.950f5c766bfbec5a.account</string>
+			<key>PayloadUUID</key>
+			<string>7C767999-0CC9-8CA6-B1C5-3826DFA45ED5</string>
+			<key>PayloadDisplayName</key>
+			<string>jo.bloggs@example.org</string>
+			<key>EmailAccountType</key>
+			<string>EmailTypeIMAP</string>
+			<key>EmailAccountDescription</key>
+			<string>jo.bloggs@example.org</string>
+			<key>EmailAccountName</key>
+			<string>Jo Bloggs</string>
+			<key>EmailAddress</key>
+			<string>jo.bloggs@example.org</string>
+			<key>IncomingMailServerHostName</key>
+			<string>mail.example.com</string>
+			<key>IncomingMailServerPortNumber</key>
+			<integer>993</integer>
+			<key>IncomingMailServerUseSSL</key>
+			<true/>
+			<key>IncomingMailServerAuthentication</key>
+			<string>EmailAuthPassword</string>
+			<key>IncomingMailServerUsername</key>
+			<string>jo.bloggs@example.org</string>
+			<key>OutgoingMailServerHostName</key>
+			<string>mail.example.com</string>
+			<key>OutgoingMailServerPortNumber</key>
+			<integer>465</integer>
+			<key>OutgoingMailServerUseSSL</key>
+			<true/>
+			<key>OutgoingMailServerAuthentication</key>
+			<string>EmailAuthPassword</string>
+			<key>OutgoingMailServerUsername</key>
+			<string>jo.bloggs@example.org</string>
+			<key>OutgoingPasswordSameAsIncomingPassword</key>
+			<true/>
+		</dict>
+	</array>
+	<key>PayloadDisplayName</key>
+	<string>Example Mail: jo.bloggs@example.org</string>
+	<key>PayloadDescription</key>
+	<string>Adds the e-mail account jo.bloggs@example.org to Mail.</string>
+	<key>PayloadOrganization</key>
+	<string>Example Mail</string>
+	<key>PayloadIdentifier</key>
+	<string>org.example.mail.950f5c766bfbec5a</string>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>02B38976-55C9-8CF8-A23C-3DCCE78C4E1D</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+</dict>
+</plist>

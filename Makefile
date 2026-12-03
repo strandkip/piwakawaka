@@ -1,4 +1,3 @@
-#
 # Copyright (c) 2026 Joe Abley
 #
 # Permission to use, copy, modify, and distribute this software for any
@@ -17,43 +16,21 @@
 # author claims no rights in it, and anyone may use, copy, modify and
 # distribute it for any purpose without restriction. The disclaimer
 # above applies to it too.
+
+#	piwakawaka: see README.md.
 #
-# POSIX make. `make test` needs only Node.js 22.6 or later, no packages.
-# The other targets need `npm ci` first, for wrangler and TypeScript.
+#	make && doas make install	build and install both parts
+#	make test			run the tests
+#	make lint			check the manual pages
 
-.POSIX:
+SUBDIR=	piwakawaka piwakawaka.cgi
 
-NODE =		node
-STRIP =		--experimental-strip-types
-TESTFLAGS =	$(STRIP) --test
+test:
+	sh ${.CURDIR}/tests/run-tests.sh
+	sh ${.CURDIR}/tools/check-licence ${.CURDIR}
 
-all: test
+lint:
+	mandoc -T lint -W warning ${.CURDIR}/piwakawaka/*.[58] \
+	    ${.CURDIR}/piwakawaka.cgi/*.8
 
-# test/ is a directory, so the target needs forcing.
-test: FORCE
-	$(NODE) $(TESTFLAGS) test/*.test.ts
-	sh tools/check-licence .
-
-regress: test
-
-typecheck:
-	npx tsc --noEmit
-
-# Bundles the Worker as a deploy would, without deploying it.
-build:
-	npx wrangler deploy --dry-run --outdir .wrangler/dry-run
-
-check: test typecheck build
-
-dev:
-	npx wrangler dev
-
-# From the CONFIG environment variable: the deployment's wrangler
-# configuration, and the DNS records each mail domain needs.
-deploy.json: FORCE
-	$(NODE) $(STRIP) tools/deploy-config.ts > deploy.json
-
-records:
-	@$(NODE) $(STRIP) tools/deploy-config.ts records
-
-FORCE:
+.include <bsd.subdir.mk>
