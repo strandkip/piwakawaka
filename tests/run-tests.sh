@@ -382,11 +382,13 @@ if command -v openssl >/dev/null 2>&1; then
   cat "$work/leaf.crt" "$work/ca.crt" >"$ETC/signing.crt"
   cp "$work/leaf.key" "$ETC/signing.key"
   req autoconfig.example.org /profile 'address=jo%40example.net'
+  before=$failures
   check "a signed profile verifies, and holds the same profile" \
       '[ "$(code)" = 200 ] && openssl smime -verify -inform der \
-      -in "$work/b" -CAfile "$work/ca.crt" -purpose any \
-      -out "$work/content" 2>/dev/null &&
+      -in "$work/b" -CAfile "$work/ca.crt" \
+      -out "$work/content" 2>"$work/smime.err" &&
       cmp -s "$work/content" "$exp/profile-noname.mobileconfig"'
+  [ "$failures" -eq "$before" ] || sed 's/^/# /' "$work/smime.err"
   check "the signer is the certificate's" 'openssl pkcs7 -inform der \
       -in "$work/b" -print_certs -noout | grep CN.*autoconfig.example.org \
       >/dev/null'
