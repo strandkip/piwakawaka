@@ -345,16 +345,46 @@ check "helper: two at once, and logins compared without case" \
     grep -c "^john@Example.ORG:" "$PW/passwd" | grep -x 1 >/dev/null &&
     [ "$(grep -c "^ARGS" "$PW/mail")" -eq 2 ] &&
     [ "$(wc -l <"$PW/smtpctl.log")" -eq 1 ]'
+
+# mail-cc: a copy for the operator, in the envelope and as Cc, but not a
+# second one when the account is the operator's own.
+cp "$PW/piwakawaka.conf" "$PW/cc.conf"
+echo "mail-cc	ops@example.com" >>"$PW/cc.conf"
+: >"$PW/mail"
+seal "$now" ann@example.net 'a new one for ann' 'another one for ann' c1
+check "helper: mail-cc gets a copy, and says so in Cc" \
+    'H -C "$PW/cc.conf" &&
+    grep -x "ARGS -f postmaster@example.org -- ann@example.net ops@example.com" "$PW/mail" >/dev/null &&
+    grep -x "To: <ann@example.net>" "$PW/mail" >/dev/null &&
+    grep -x "Cc: <ops@example.com>" "$PW/mail" >/dev/null'
+sed 's/^mail-cc.*/mail-cc	Ann@example.NET/' "$PW/cc.conf" >"$PW/cc2.conf"
+: >"$PW/mail"
+seal "$now" ann@example.net 'another one for ann' 'a third one for ann' c2
+check "helper: no copy to mail-cc for mail-cc's own account" \
+    'H -C "$PW/cc2.conf" &&
+    grep -x "ARGS -f postmaster@example.org -- ann@example.net" "$PW/mail" >/dev/null &&
+    ! grep "^Cc:" "$PW/mail" >/dev/null'
+for bad in 'nobody' '-oops@example.com' 'a b@example.com' '<ops@example.com>'
+do
+  sed "s/^mail-cc.*/mail-cc	$bad/" "$PW/cc.conf" >"$PW/cc3.conf"
+  check "helper: mail-cc '$bad' is refused" \
+      '! H -C "$PW/cc3.conf" 2>/dev/null'
+done
 sed '/^mail-from/d' "$PW/piwakawaka.conf" >"$PW/nomail.conf"
 check "helper: mail-from is needed" \
     '! "$PW/helper" -C "$PW/nomail.conf" -K "$PW/keys" -S "$PW/spool" 2>/dev/null'
 check "helper: usage" '! "$PW/helper" x 2>/dev/null'
 
-# The CGI's settings: mail-from is for the helper.
-cp "$PW/piwakawaka.conf" "$ETC/piwakawaka.conf"
+# The CGIs' settings: mail-from and mail-cc are for the helper.
+cp "$PW/cc.conf" "$ETC/piwakawaka.conf"
 req example.org /
-check "autoconfig.cgi takes mail-from too" '[ "$(code)" = 200 ]'
+check "autoconfig.cgi takes mail-from and mail-cc too" '[ "$(code)" = 200 ]'
 cp "$work/good.conf" "$ETC/piwakawaka.conf"
+cp "$PW/etc/piwakawaka.conf" "$PW/etc.conf"
+cp "$PW/cc.conf" "$PW/etc/piwakawaka.conf"
+preq -m GET ''
+check "password.cgi takes mail-cc too" '[ "$(code)" = 200 ]'
+cp "$PW/etc.conf" "$PW/etc/piwakawaka.conf"
 
 # piwakawaka(8) and the password chroot.
 if [ "$(id -u)" -ne 0 ]; then

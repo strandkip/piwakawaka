@@ -360,7 +360,8 @@ load_config(struct config *c)
 {
 	static const char	*others[] = { "short-name", "imap",
 				    "submission", "profile-prefix",
-				    "certificate", "key", "mail-from" };
+				    "certificate", "key", "mail-from",
+				    "mail-cc" };
 	FILE			*f;
 	char			 path[PATH_MAX], line[MAXLINE], *k, *v, *e;
 	char			*dst;
