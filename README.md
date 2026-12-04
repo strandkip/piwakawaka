@@ -1,9 +1,11 @@
 # piwakawaka
 
-Helps people add a mail account to their phone, tablet or computer
-without being told about IMAP, ports or server names. It is a small CGI
-program for OpenBSD's httpd, run on the mail host itself, and it gives
-every kind of client what that client looks for:
+Helps normal people add a mail account to their phone, pad-gadget or computer
+without them having to be confused by words like IMAP, port or needing to know
+how to type server names accurately. It is a small CGI
+program for OpenBSD's httpd, run on the mail host itself, and it gives various
+types of client the information they need, hopefully packaged so that users
+don't need to know or do much. Notably, the user is in charge of passwords.
 
 - **Thunderbird and friends** (Thunderbird, Thunderbird for Android,
   Evolution, KMail, FairEmail and others) fetch
@@ -20,11 +22,13 @@ every kind of client what that client looks for:
 - **RFC 6186 SRV records**, for the clients that read those, are
   printed for the operator to add.
 
-The same page also lists the settings by hand, for anything else.
+The same page also lists the settings by hand, in case users have to
+resort to manual configuration or because they enjoy partying like
+it's 1996.
 
 The pīwakawaka is the New Zealand fantail, which follows people about
 in the bush, a metre away. It is after the insects they disturb, but it
-looks like help.
+looks like it's there to help.
 
 ## How it fits together
 
@@ -49,12 +53,12 @@ accounts exist.
 
 ## What it offers, and what it does not
 
-Only TLS from the start: IMAP on 993 and submission on 465 (RFC 8314).
+Only TLS-equipped client configuration: IMAP on 993 and submission on 465 (RFC 8314).
 It is the one arrangement every format here can express, PACC included,
 and it leaves no plain-text step to strip. Passwords are ordinary
-passwords, and the login is the full address. The profile carries no
-password; the device asks for it while installing. One set of servers
-serves every domain.
+passwords, and the login is the full e-mail address. The profile carries no
+password; the device asks for it while installing. One set of configuration
+is used for every mailbox, regardless of the mail domain.
 
 Nothing is logged or kept: no cookies, no JavaScript.
 
