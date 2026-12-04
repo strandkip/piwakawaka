@@ -75,15 +75,37 @@ do
   n=$((n + 1))
 done
 
-# preq [-m METHOD] [-r REMOTE_ADDR] [-h HOST] BODY: posts to /password.
+# preq [-m METHOD] [-r REMOTE_ADDR] [-h HOST] [-p PATH_INFO] [-a SOCKET]
+#     [-c CONTENT_LENGTH] BODY: posts to /password. These are options, not
+# variables set in front of the call, because whether such a variable
+# outlives a call to a function differs between shells: in OpenBSD's sh
+# it does, and it then spoilt every request after it.
 preq()
 {
   m=POST
   ra=192.0.2.7
   h=example.org
+  pi=/password
+  as=$PW/auth.sock
+  cl=
   while :
   do
     case $1 in
+      -a)
+        as=$2
+        shift 2
+        ;;
+
+      -c)
+        cl=$2
+        shift 2
+        ;;
+
+      -p)
+        pi=$2
+        shift 2
+        ;;
+
       -m)
         m=$2
         shift 2
@@ -105,9 +127,9 @@ preq()
     esac
   done
   printf '%s' "$1" | env -i PIWAKAWAKA_ETC="$PW/etc" \
-      PIWAKAWAKA_AUTH="${AUTH:-$PW/auth.sock}" PIWAKAWAKA_SPOOL="$PW/spool" \
-      REQUEST_METHOD="$m" HTTP_HOST="$h" PATH_INFO="${PATHI:-/password}" \
-      CONTENT_LENGTH="${CL:-${#1}}" REMOTE_ADDR="$ra" "$PW/cgi" >"$work/r"
+      PIWAKAWAKA_AUTH="$as" PIWAKAWAKA_SPOOL="$PW/spool" \
+      REQUEST_METHOD="$m" HTTP_HOST="$h" PATH_INFO="$pi" \
+      CONTENT_LENGTH="${cl:-${#1}}" REMOTE_ADDR="$ra" "$PW/cgi" >"$work/r"
   awk '{ sub(/\r$/, "") } /^$/ { exit } { print }' "$work/r" >"$work/h"
   n=$(awk '{ n += length($0) + 1 } /^\r?$/ { print n; exit }' "$work/r")
   tail -c +$((n + 1)) "$work/r" >"$work/b"
@@ -140,7 +162,7 @@ do
   preq -m GET -h "$h" ''
   check "password: not found on host '$h'" '[ "$(code)" = 404 ]'
 done
-PATHI=/password/x preq -m GET ''
+preq -m GET -p /password/x ''
 check "password: not found: /password/x" '[ "$(code)" = 404 ]'
 
 # What is refused before dovecot is asked.
@@ -208,15 +230,15 @@ check "password: IPv6 remote addresses are" \
 preq "$(form 'temp%40example.org' 'x' 'a+new+password+here')"
 check "password: dovecot unable to say is not a wrong password" \
     '[ "$(code)" = 503 ] && has "has not been changed" && [ "$(spooled)" -eq 0 ]'
-AUTH=$PW/nonesuch preq "$(form "$J" 'old+password+one' 'a+new+password+here')"
+preq -a "$PW/nonesuch" "$(form "$J" 'old+password+one' 'a+new+password+here')"
 check "password: no dovecot" '[ "$(code)" = 503 ] && [ "$(spooled)" -eq 0 ]'
 
 # Too big, or not what it says.
-CL=5000 preq "$(form "$J" 'x' 'y')"
+preq -c 5000 "$(form "$J" 'x' 'y')"
 check "password: a body over 4096 bytes is refused" '[ "$(code)" = 413 ]'
-CL=200 preq "$(form "$J" 'x' 'y')"
+preq -c 200 "$(form "$J" 'x' 'y')"
 check "password: a body shorter than it says is refused" '[ "$(code)" = 400 ]'
-CL=abc preq "$(form "$J" 'x' 'y')"
+preq -c abc "$(form "$J" 'x' 'y')"
 check "password: a length that is not a number" '[ "$(code)" = 400 ]'
 
 # A change.
