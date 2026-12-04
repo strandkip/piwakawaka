@@ -32,6 +32,14 @@ CFLAGS+=	-Wall -Wextra -Wstrict-prototypes -Wmissing-prototypes
 CFLAGS+=	-Wmissing-declarations -Wshadow -Wpointer-arith -Wcast-qual
 CFLAGS+=	-Wsign-compare
 
+# The front door's text is door.html, made into C by mkdoor.awk.
+CFLAGS+=	-I${.OBJDIR}
+CLEANFILES+=	door.h
+autoconfig.cgi.o: door.h
+door.h: ${.CURDIR}/door.html ${.CURDIR}/mkdoor.awk
+	awk -f ${.CURDIR}/mkdoor.awk ${.CURDIR}/door.html >$@.tmp
+	mv -f $@.tmp $@
+
 # The chroot, beside any other piwakawaka part's under /var/piwakawaka:
 # root's, with an etc that only _piwakawaka may read, which
 # piwakawaka(8) fills.

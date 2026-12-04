@@ -120,6 +120,21 @@ struct address {
 
 enum device { APPLE, ANDROID, WINDOWS, OTHER };
 
+/*
+ * The front door's text, from door.html, which mkdoor.awk turns into
+ * door.h at build time: runs of text and the places where a setting or
+ * the domain goes.
+ */
+enum part_kind { P_END, P_TEXT, P_DOMAIN, P_NAME, P_HELP, P_IFHELP,
+    P_ENDIF };
+
+struct part {
+	enum part_kind	 kind;
+	const char	*text;
+};
+
+#include "door.h"
+
 static const char	*etcdir = ETCDIR;
 static int		 head;
 
@@ -217,6 +232,8 @@ static void	 plist_int(struct buf *, const char *, int);
 static void	 plist_key(struct buf *, const char *, const char *);
 static void	 plist_true(struct buf *, const char *);
 static void	 door_page(struct buf *, const struct config *, const char *);
+static void	 render(struct buf *, const struct part *,
+		    const struct config *, const char *, int);
 static void	 form_page(struct buf *, const struct config *, const char *,
 		    const char *, const char *);
 static void	 mobileconfig(struct buf *, const struct config *,
@@ -1133,46 +1150,67 @@ form_page(struct buf *b, const struct config *c, const char *domain,
 }
 
 /*
- * The front door: what the service is, and the ways on from here. It
- * names the domain asked about and nothing else, so that it reads as
- * that domain's own page.
+ * Puts parts from door.h into b, with the domain and settings, escaped
+ * for HTML if esc is set, and leaves out what needs help when there is
+ * none.
+ */
+static void
+render(struct buf *b, const struct part *p, const struct config *c,
+    const char *domain, int esc)
+{
+	const char	*v;
+	int		 skip = 0;
+
+	for (; p->kind != P_END; p++) {
+		v = NULL;
+		switch (p->kind) {
+		case P_IFHELP:
+			skip = c->help[0] == '\0';
+			continue;
+		case P_ENDIF:
+			skip = 0;
+			continue;
+		case P_TEXT:
+			if (!skip)
+				buf_puts(b, p->text);
+			continue;
+		case P_DOMAIN:
+			v = domain;
+			break;
+		case P_NAME:
+			v = c->name;
+			break;
+		case P_HELP:
+			v = c->help;
+			break;
+		case P_END:
+			break;
+		}
+		if (skip || v == NULL)
+			continue;
+		if (esc)
+			buf_esc(b, v);
+		else
+			buf_puts(b, v);
+	}
+}
+
+/*
+ * The front door: what the service is, and the ways on from here, as
+ * door.html has it. It names the domain asked about and nothing else,
+ * so that it reads as that domain's own page.
  */
 static void
 door_page(struct buf *b, const struct config *c, const char *domain)
 {
-	struct buf	 body = { NULL, 0, 0 };
-	char		 title[512];
+	struct buf	 body = { NULL, 0, 0 }, title = { NULL, 0, 0 };
 
-	buf_puts(&body, "<h1>E-mail at ");
-	buf_esc(&body, domain);
-	buf_puts(&body, "</h1>\n<p>Addresses at ");
-	buf_esc(&body, domain);
-	buf_puts(&body, " are looked after by ");
-	buf_esc(&body, c->name);
-	buf_puts(&body, ".</p>\n"
-	    "<section>\n<h2>Set up your phone or computer</h2>\n"
-	    "<p>Add your e-mail to an iPhone, an Android phone, a Mac, a PC, "
-	    "or\nanything else that does e-mail.</p>\n"
-	    "<a class=\"button\" href=\"/setup\">Set it up</a>\n</section>\n"
-	    "<section>\n<h2>Change your password</h2>\n"
-	    "<p>You will need the password you use now.</p>\n"
-	    "<a class=\"button\" href=\"/password\">Change it</a>\n"
-	    "</section>\n");
-	if (c->help[0] != '\0') {
-		buf_puts(&body, "<section>\n<h2>Questions?</h2>\n"
-		    "<p>If something does not work, or you are not sure what "
-		    "to do,\n<a href=\"");
-		buf_esc(&body, c->help);
-		buf_puts(&body, "\">ask for help</a>.</p>\n</section>\n"
-		    "<section>\n<h2>Would you like an address here?</h2>\n"
-		    "<p>To ask for an address of your own, <a href=\"");
-		buf_esc(&body, c->help);
-		buf_puts(&body, "\">get in touch</a>\nand say which one you "
-		    "would like.</p>\n</section>");
-	}
-	snprintf(title, sizeof(title), "E-mail at %s", domain);
-	page(b, c, title, &body, 0);
+	render(&body, door_body, c, domain, 1);
+	/* page() escapes the title itself; buf_add keeps it terminated. */
+	render(&title, door_title, c, domain, 0);
+	page(b, c, title.p != NULL ? title.p : "", &body, 0);
 	free(body.p);
+	free(title.p);
 }
 
 /* As URLSearchParams.toString() would: application/x-www-form-urlencoded. */
