@@ -235,6 +235,11 @@ is in place:
 
    `make install` installs the password part too, so it needs that
    part's user, `_piwakawaka_pw`, which step 11 would otherwise make.
+   And once the password chroot exists, `piwakawaka update` wants that
+   part's key and `mail-from` as well, so make the key now, and add
+   `mail-from` to `/etc/piwakawaka.conf`, as in step 11:
+
+       doas piwakawaka-passwd -g
 
 4. In `/etc/httpd.conf`, the domains themselves as aliases,
    `root "/cgi-bin/autoconfig.cgi"`, and
@@ -245,6 +250,7 @@ is in place:
        doas httpd -n && doas rcctl reload httpd
        doas rcctl start slowcgi_piwakawaka
        doas piwakawaka update
+       doas rm /var/www/run/piwakawaka.sock
 
 5. Try it, as in step 10, and check that
    `https://autoconfig.example.org/` sends a browser to
