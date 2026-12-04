@@ -417,7 +417,7 @@ check "PACC: names are JSON-escaped" \
     'has "\"name\": \"Pīwakawaka \\\"Mail\\\" \\\\o/\","'
 req example.org /
 check "the front door: the name is HTML-escaped" \
-    'has "looked after by Pīwakawaka &quot;Mail&quot; \\o/." &&
+    'has "provided by Pīwakawaka &quot;Mail&quot; \\o/." &&
     ! has "Pīwakawaka \"Mail\""'
 printf 'certificate /x\nkey /y\n' >>"$ETC/piwakawaka.conf"
 req example.org /

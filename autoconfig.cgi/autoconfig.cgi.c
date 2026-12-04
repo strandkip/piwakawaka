@@ -160,6 +160,7 @@ static const char STYLE[] =
 "h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 1rem; }\n"
 "h2 { font-size: 1.15rem; margin: 2rem 0 0.5rem; }\n"
 "section h2 { margin-top: 1rem; }\n"
+"h3 { font-size: 1rem; margin: 1.25rem 0 0.25rem; }\n"
 "p, li { margin: 0.5rem 0; }\n"
 ".muted { color: var(--muted); font-size: 0.95rem; }\n"
 "label { display: block; font-weight: 600; margin: 1.25rem 0 0.35rem; }\n"
