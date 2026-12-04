@@ -127,7 +127,7 @@ What
 .Xr piwakawaka 8
 gives
 .Nm .
-.It Pa /var/www/run/piwakawaka.sock
+.It Pa /var/www/run/piwakawaka-autoconfig.sock
 The socket of its
 .Xr slowcgi 8
 instance.
@@ -146,7 +146,7 @@ nor other CGI programs can read the signing key:
 # ln -s /etc/rc.d/slowcgi /etc/rc.d/slowcgi_piwakawaka
 # rcctl enable slowcgi_piwakawaka
 # rcctl set slowcgi_piwakawaka flags \e
-    -u _piwakawaka -s /var/www/run/piwakawaka.sock
+    -u _piwakawaka -s /var/www/run/piwakawaka-autoconfig.sock
 # rcctl start slowcgi_piwakawaka
 .Ed
 .Pp
@@ -163,7 +163,7 @@ server "example.org" {
 		key "/etc/ssl/private/mail-autoconfig.key"
 	}
 	location "/*" {
-		fastcgi socket "/run/piwakawaka.sock"
+		fastcgi socket "/run/piwakawaka-autoconfig.sock"
 		root "/cgi-bin/autoconfig.cgi"
 	}
 }

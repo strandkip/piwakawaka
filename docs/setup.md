@@ -50,15 +50,15 @@ program:
 
     doas ln -s /etc/rc.d/slowcgi /etc/rc.d/slowcgi_piwakawaka
     doas rcctl enable slowcgi_piwakawaka
-    doas rcctl set slowcgi_piwakawaka flags -u _piwakawaka -s /var/www/run/piwakawaka.sock
+    doas rcctl set slowcgi_piwakawaka flags -u _piwakawaka -s /var/www/run/piwakawaka-autoconfig.sock
     doas rcctl start slowcgi_piwakawaka
     ls -l /var/www/run
 
 Enable it before setting its flags: rcctl(8) sets flags only for a
 service that is enabled, and says so. Without the flags, rc.d takes the
 slowcgi that is already running for other CGI programs, if there is
-one, for this one, and `start` prints nothing. `piwakawaka.sock` must
-be in `/var/www/run`.
+one, for this one, and `start` prints nothing.
+`piwakawaka-autoconfig.sock` must be in `/var/www/run`.
 
 ## 5. The certificate
 
@@ -236,9 +236,12 @@ is in place:
    `make install` installs the password part too, so it needs that
    part's user, `_piwakawaka_pw`, which step 11 would otherwise make.
 
-4. In `/etc/httpd.conf`, the domains themselves as aliases, and
-   `root "/cgi-bin/autoconfig.cgi"`, as in step 6. Then:
+4. In `/etc/httpd.conf`, the domains themselves as aliases,
+   `root "/cgi-bin/autoconfig.cgi"`, and
+   `fastcgi socket "/run/piwakawaka-autoconfig.sock"`, as in step 6,
+   since the socket is renamed to match the password part's. Then:
 
+       doas rcctl set slowcgi_piwakawaka flags -u _piwakawaka -s /var/www/run/piwakawaka-autoconfig.sock
        doas httpd -n && doas rcctl reload httpd
        doas rcctl start slowcgi_piwakawaka
        doas piwakawaka update
