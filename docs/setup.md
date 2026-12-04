@@ -165,7 +165,10 @@ saying "your password has been changed" comes from. Then:
 dovecot's auth service needs a second listener, in the chroot. Add it
 inside the `service auth` block that is already in dovecot's
 configuration (on a stock install, `/etc/dovecot/conf.d/10-master.conf`),
-or add the block if there is none:
+or add the block if there is none. Check that the file is read at all:
+a `dovecot.conf` without `!include conf.d/*.conf` ignores `conf.d`, and
+then the block goes in `dovecot.conf` itself. `doas doveconf -n` shows
+what dovecot sees.
 
     service auth {
       unix_listener /var/piwakawaka/password/run/auth {
