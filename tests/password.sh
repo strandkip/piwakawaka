@@ -150,6 +150,7 @@ preq -m GET ''
 check "password: the form" '[ "$(code)" = 200 ] &&
     has "<form method=\"post\" action=\"/password\">" &&
     has "autocomplete=\"current-password\"" &&
+    has "starts to work a minute or two after you" &&
     [ "$(header Cache-Control)" = no-store ] &&
     ! grep -i "<script" "$work/b" >/dev/null'
 preq -m HEAD ''

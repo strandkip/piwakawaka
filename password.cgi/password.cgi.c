@@ -774,7 +774,9 @@ form_page(struct buf *b, const struct config *c, const char *domain,
 
 	buf_puts(&body, "<h1>Change your password</h1>\n<p>For your ");
 	buf_esc(&body, domain);
-	buf_puts(&body, " e-mail. You will need the password you use now.</p>\n");
+	buf_puts(&body, " e-mail. You will need the password you use now.</p>\n"
+	    "<p>The new password starts to work a minute or two after you\n"
+	    "change it. Until then, keep using the one you have now.</p>\n");
 	if (error[0] != '\0') {
 		buf_puts(&body, "<p><strong>");
 		buf_esc(&body, error);
