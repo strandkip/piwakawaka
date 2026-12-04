@@ -19,7 +19,7 @@
 # distribute it for any purpose without restriction. The disclaimer
 # above applies to it too.
 #
-# piwakawaka(8): gives piwakawaka.cgi(8), in its chroot, what it needs
+# piwakawaka(8): gives autoconfig.cgi(8), in its chroot, what it needs
 # to know: the settings, the mail domains, which it takes from the
 # logins in smtpd's passwd table, and the certificate and key that sign
 # Apple profiles. Run as root, after changing the settings, after adding
@@ -30,9 +30,9 @@ umask 027
 
 conf=/etc/piwakawaka.conf
 passwd=/etc/mail/passwd
-root=/var/piwakawaka
+root=/var/piwakawaka/autoconfig
 user=_piwakawaka
-cgi=/cgi-bin/piwakawaka.cgi
+cgi=/cgi-bin/autoconfig.cgi
 
 usage()
 {
@@ -132,10 +132,10 @@ update()
   # if it can, and says what is wrong if anything is.
   if [ "$(id -u)" -eq 0 ]; then
     d=$(sed -n 1p "$tmp")
-    ask "autoconfig.$d" /profile "address=postmaster%40$d"
+    ask "$d" /profile "address=postmaster%40$d"
     if [ "$(status)" != 200 ]; then
       body >&2
-      die "piwakawaka.cgi does not work: see above"
+      die "autoconfig.cgi does not work: see above"
     fi
   fi
 }
@@ -150,7 +150,7 @@ records()
   for d in "$@"
   do
     ask "autoconfig.$d" /records
-    [ "$(status)" = 200 ] || die "$d: not a domain piwakawaka.cgi answers for"
+    [ "$(status)" = 200 ] || die "$d: not a domain autoconfig.cgi answers for"
     body
   done
 }

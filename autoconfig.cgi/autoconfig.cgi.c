@@ -20,22 +20,30 @@
  */
 
 /*
- * piwakawaka.cgi: mail account autoconfiguration.
+ * autoconfig.cgi: piwakawaka's front door, and mail account
+ * autoconfiguration.
  *
- * slowcgi(8) runs it as _piwakawaka, chrooted to /var/piwakawaka,
- * where piwakawaka(8) has put its settings, the list of mail domains
- * and, if there is one, the certificate and key that sign Apple
- * profiles. It answers on autoconfig.DOMAIN and ua-auto-config.DOMAIN
- * for each mail domain:
+ * slowcgi(8) runs it as _piwakawaka, chrooted to
+ * /var/piwakawaka/autoconfig, where piwakawaka(8) has put its settings,
+ * the list of mail domains and, if there is one, the certificate and
+ * key that sign Apple profiles. For each mail domain D it answers on
+ * three names (decision 0003):
  *
- *   autoconfig.D  /                        the form
+ *   D             /                        the front door
+ *                 /setup                   the form
  *                 /setup?address=&name=    how to add that account
  *                 /profile?address=&name=  the Apple profile
- *                 /mail/config-v1.1.xml    Thunderbird's file
- *                 /records                 the DNS records D needs
+ *                 /.well-known/autoconfig/mail/config-v1.1.xml
  *                 /style.css
+ *   autoconfig.D  /mail/config-v1.1.xml    Thunderbird's file
+ *                 /records                 the DNS records D needs
+ *                 /, /setup, /profile      redirected to D
  *   ua-auto-config.D
  *                 /.well-known/user-agent-configuration.json
+ *
+ * Paths for people are on D itself; the other two names are for mail
+ * programs, which look for them there. httpd(8) sends D's /password to
+ * another program.
  *
  * Every address in a served domain gets the same answer, whether or not
  * it has an account: the pages must not tell anyone which accounts
@@ -181,8 +189,9 @@ static int	 is_domain(const char *);
 static void	 load_config(struct config *);
 static void	 load_domains(struct config *);
 static void	 lower(char *);
+static __dead void redirect(const char *, const char *, const char *);
 static void	 page(struct buf *, const struct config *, const char *,
-		    const struct buf *);
+		    const struct buf *, int);
 static int	 parse_address(const struct config *, const char *,
 		    struct address *);
 static void	 query_get(const char *, const char *, char *, size_t);
@@ -207,6 +216,7 @@ static void	 manual(struct buf *, const struct config *,
 static void	 plist_int(struct buf *, const char *, int);
 static void	 plist_key(struct buf *, const char *, const char *);
 static void	 plist_true(struct buf *, const char *);
+static void	 door_page(struct buf *, const struct config *, const char *);
 static void	 form_page(struct buf *, const struct config *, const char *,
 		    const char *, const char *);
 static void	 mobileconfig(struct buf *, const struct config *,
@@ -303,6 +313,9 @@ respond(int status, const char *type, const struct buf *body,
 	case 200:
 		reason = "OK";
 		break;
+	case 301:
+		reason = "Moved Permanently";
+		break;
 	case 400:
 		reason = "Bad Request";
 		break;
@@ -340,6 +353,29 @@ respond(int status, const char *type, const struct buf *body,
 #define NOSTORE(t)	t "\r\nCache-Control: no-store"
 #define TEXT		"text/plain; charset=utf-8"
 #define HTML		"text/html; charset=utf-8"
+
+/*
+ * Sends the visitor to the same path and query on https://domain. The
+ * domain is one of ours and the path one of a few fixed ones; a query
+ * with anything in it but printable ASCII, which httpd(8) would not
+ * pass anyway, is dropped rather than put into a header.
+ */
+static __dead void
+redirect(const char *domain, const char *path, const char *q)
+{
+	char		 type[2048];
+	const char	*p;
+
+	for (p = q; *p != '\0'; p++)
+		if ((unsigned char)*p <= 0x20 || (unsigned char)*p >= 0x7f)
+			break;
+	if (*p != '\0' || strlen(q) > 1024)
+		q = "";
+	snprintf(type, sizeof(type), NOSTORE(TEXT) "\r\n"
+	    "Location: https://%s%s%s%s", domain, path, q[0] != '\0' ? "?" : "",
+	    q);
+	respond(301, type, NULL, "Moved\n");
+}
 
 static void
 badconf(const char *fmt, ...)
@@ -1036,7 +1072,7 @@ sign_profile(struct buf *b)
  */
 static void
 page(struct buf *b, const struct config *c, const char *title,
-    const struct buf *body)
+    const struct buf *body, int help)
 {
 	buf_puts(b, "<!doctype html>\n<html lang=\"en\">\n<head>\n"
 	    "<meta charset=\"utf-8\">\n"
@@ -1048,7 +1084,7 @@ page(struct buf *b, const struct config *c, const char *title,
 	    "</head>\n<body>\n<main>\n");
 	buf_add(b, body->p, body->len);
 	buf_puts(b, "\n");
-	if (c->help[0] != '\0') {
+	if (help && c->help[0] != '\0') {
 		buf_puts(b, "<p class=\"muted\">Stuck? <a href=\"");
 		buf_esc(b, c->help);
 		buf_puts(b, "\">Ask for help</a>.</p>");
@@ -1090,7 +1126,46 @@ form_page(struct buf *b, const struct config *c, const char *domain,
 	    "them mail.</p>\n"
 	    "<button type=\"submit\">Show me how</button>\n</form>");
 	snprintf(title, sizeof(title), "Set up your e-mail: %s", c->name);
-	page(b, c, title, &body);
+	page(b, c, title, &body, 1);
+	free(body.p);
+}
+
+/*
+ * The front door: what the service is, and the ways on from here. It
+ * names the domain asked about and nothing else, so that it reads as
+ * that domain's own page.
+ */
+static void
+door_page(struct buf *b, const struct config *c, const char *domain)
+{
+	struct buf	 body = { NULL, 0, 0 };
+	char		 title[512];
+
+	buf_puts(&body, "<h1>E-mail at ");
+	buf_esc(&body, domain);
+	buf_puts(&body, "</h1>\n<p>Addresses at ");
+	buf_esc(&body, domain);
+	buf_puts(&body, " are looked after by ");
+	buf_esc(&body, c->name);
+	buf_puts(&body, ".</p>\n"
+	    "<section>\n<h2>Set up your phone or computer</h2>\n"
+	    "<p>Add your e-mail to an iPhone, an Android phone, a Mac, a PC, "
+	    "or\nanything else that does e-mail.</p>\n"
+	    "<a class=\"button\" href=\"/setup\">Set it up</a>\n</section>\n");
+	if (c->help[0] != '\0') {
+		buf_puts(&body, "<section>\n<h2>Questions?</h2>\n"
+		    "<p>If something does not work, or you are not sure what "
+		    "to do,\n<a href=\"");
+		buf_esc(&body, c->help);
+		buf_puts(&body, "\">ask for help</a>.</p>\n</section>\n"
+		    "<section>\n<h2>Would you like an address here?</h2>\n"
+		    "<p>To ask for an address of your own, <a href=\"");
+		buf_esc(&body, c->help);
+		buf_puts(&body, "\">get in touch</a>\nand say which one you "
+		    "would like.</p>\n</section>");
+	}
+	snprintf(title, sizeof(title), "E-mail at %s", domain);
+	page(b, c, title, &body, 0);
 	free(body.p);
 }
 
@@ -1205,10 +1280,10 @@ setup_page(struct buf *b, const struct config *c, const struct address *a,
 	    d == APPLE ? autom.len : apple.len);
 	buf_puts(&body, "\n");
 	manual(&body, c, a);
-	buf_puts(&body, "\n<p class=\"muted\"><a href=\"/\">Start again with "
+	buf_puts(&body, "\n<p class=\"muted\"><a href=\"/setup\">Start again with "
 	    "another address</a></p>");
 	snprintf(title, sizeof(title), "Set up %s", a->full);
-	page(b, c, title, &body);
+	page(b, c, title, &body, 1);
 	free(body.p);
 	free(apple.p);
 	free(autom.p);
@@ -1224,7 +1299,8 @@ main(void)
 	const char	*method, *path, *q;
 	char		 host[300], *p, *domain, typed[MAXLINE], name[MAXLINE];
 	char		 msg[512], type[256], crt[PATH_MAX];
-	int		 pacc, signedprofile;
+	enum { DOOR, AUTOCONFIG, PACC } name_is;
+	int		 signedprofile;
 
 #ifdef PIWAKAWAKA_TESTING
 	if (getenv("PIWAKAWAKA_ETC") != NULL)
@@ -1254,21 +1330,25 @@ main(void)
 	if (host[0] != '\0' && host[strlen(host) - 1] == '.')
 		host[strlen(host) - 1] = '\0';
 	if (strncmp(host, "autoconfig.", 11) == 0) {
-		pacc = 0;
+		name_is = AUTOCONFIG;
 		domain = host + 11;
 	} else if (strncmp(host, "ua-auto-config.", 15) == 0) {
-		pacc = 1;
+		name_is = PACC;
 		domain = host + 15;
-	} else
-		respond(404, NOSTORE(TEXT), NULL, "Not found\n");
+	} else {
+		name_is = DOOR;
+		domain = host;
+	}
 	if (!domain_served(&c, domain))
 		respond(404, NOSTORE(TEXT), NULL, "Not found\n");
 
 	if ((path = getenv("PATH_INFO")) == NULL || path[0] == '\0')
 		path = "/";
 	q = getenv("QUERY_STRING");
+	if (q == NULL)
+		q = "";
 
-	if (pacc) {
+	if (name_is == PACC) {
 		if (strcmp(path,
 		    "/.well-known/user-agent-configuration.json") != 0)
 			respond(404, NOSTORE(TEXT), NULL, "Not found\n");
@@ -1285,13 +1365,31 @@ main(void)
 	if (strcmp(path, "/style.css") == 0)
 		respond(200, CACHE("text/css; charset=utf-8", 86400), NULL,
 		    STYLE);
-	if (strcmp(path, "/") == 0) {
-		form_page(&b, &c, domain, "", "");
-		respond(200, HTML, &b, NULL);
-	}
 	if (strcmp(path, "/records") == 0) {
 		records(&b, &c, domain);
 		respond(200, NOSTORE(TEXT), &b, NULL);
+	}
+
+	/*
+	 * The pages for people live on the domain itself. The form was on
+	 * autoconfig.D until decision 0003, so links to it there, query and
+	 * all, are sent on.
+	 */
+	if (name_is == AUTOCONFIG) {
+		if (strcmp(path, "/") != 0 && strcmp(path, "/setup") != 0 &&
+		    strcmp(path, "/profile") != 0)
+			respond(404, NOSTORE(TEXT), NULL, "Not found\n");
+		redirect(domain, strcmp(path, "/") == 0 ? "/setup" : path, q);
+	}
+	if (strcmp(path, "/") == 0) {
+		if (pledge("stdio", NULL) == -1)
+			respond(500, NOSTORE(TEXT), NULL, "Cannot pledge\n");
+		door_page(&b, &c, domain);
+		respond(200, HTML, &b, NULL);
+	}
+	if (strcmp(path, "/setup") == 0 && q[0] == '\0') {
+		form_page(&b, &c, domain, "", "");
+		respond(200, HTML, &b, NULL);
 	}
 	if (strcmp(path, "/setup") != 0 && strcmp(path, "/profile") != 0)
 		respond(404, NOSTORE(TEXT), NULL, "Not found\n");

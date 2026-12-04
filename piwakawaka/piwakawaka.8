@@ -17,12 +17,12 @@
 .\" distribute it for any purpose without restriction. The disclaimer
 .\" above applies to it too.
 .\"
-.Dd December 3, 2026
+.Dd December 4, 2026
 .Dt PIWAKAWAKA 8
 .Os
 .Sh NAME
 .Nm piwakawaka
-.Nd prepare piwakawaka.cgi, and print the DNS records it needs
+.Nd prepare autoconfig.cgi, and print the DNS records it needs
 .Sh SYNOPSIS
 .Nm
 .Op Fl C Ar chroot
@@ -34,7 +34,7 @@
 .Cm records
 .Op Ar domain ...
 .Sh DESCRIPTION
-.Xr piwakawaka.cgi 8
+.Xr autoconfig.cgi 8
 runs chrooted, as its own user, and can read nothing outside its
 chroot.
 .Nm
@@ -55,7 +55,7 @@ The files are readable by root and group
 alone.
 .Pp
 It then asks
-.Xr piwakawaka.cgi 8
+.Xr autoconfig.cgi 8
 for a profile, in its chroot, and if the answer is not right, prints
 what went wrong and exits 1.
 It prints nothing when all is well.
@@ -79,7 +79,7 @@ The options are for testing, and name other places:
 .Bl -tag -width Ds
 .It Fl C Ar chroot
 The chroot, instead of
-.Pa /var/piwakawaka .
+.Pa /var/piwakawaka/autoconfig .
 .It Fl f Ar file
 The settings, instead of
 .Pa /etc/piwakawaka.conf .
@@ -94,9 +94,9 @@ The settings.
 .It Pa /etc/mail/passwd
 .Xr smtpd 8 Ns 's
 logins, from which the mail domains come.
-.It Pa /var/piwakawaka/etc/
+.It Pa /var/piwakawaka/autoconfig/etc/
 What
-.Xr piwakawaka.cgi 8
+.Xr autoconfig.cgi 8
 reads.
 .El
 .Sh EXIT STATUS
@@ -104,7 +104,7 @@ reads.
 .Sh SEE ALSO
 .Xr piwakawaka.conf 5 ,
 .Xr table 5 ,
-.Xr piwakawaka.cgi 8 ,
+.Xr autoconfig.cgi 8 ,
 .Xr smtpd 8
 .Sh AUTHORS
 .An Joe Abley ,

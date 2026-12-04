@@ -23,7 +23,7 @@
 #	make test			run the tests
 #	make lint			check the manual pages
 
-SUBDIR=	piwakawaka piwakawaka.cgi
+SUBDIR=	piwakawaka autoconfig.cgi
 
 test:
 	sh ${.CURDIR}/tests/run-tests.sh
@@ -31,6 +31,6 @@ test:
 
 lint:
 	mandoc -T lint -W warning ${.CURDIR}/piwakawaka/*.[58] \
-	    ${.CURDIR}/piwakawaka.cgi/*.8
+	    ${.CURDIR}/autoconfig.cgi/*.8
 
 .include <bsd.subdir.mk>

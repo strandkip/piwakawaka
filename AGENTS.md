@@ -3,20 +3,24 @@
 Read the [Strandkip conventions](https://github.com/strandkip/conventions)
 first. This file covers what is specific to piwakawaka. The design is
 in [docs/decisions/0002-cgi-on-the-mail-host.md](docs/decisions/0002-cgi-on-the-mail-host.md),
-which replaces most of 0001.
+which replaces most of 0001, and
+[0003](docs/decisions/0003-the-mail-service-web-side.md), which adds to
+it.
 
 ## What it is for
 
-Mail account autoconfiguration for a small mail host, first the
-maintainer's own, for people who do not know what IMAP is. Every word a
+The web side of a small mail host, first the maintainer's own, for
+people who do not know what IMAP is: a front door at each mail domain,
+mail account autoconfiguration, and, next, changing passwords. Every word a
 person sees should make sense to them: no ports, no protocol names,
 except in the one folded "server settings" table that is the last
 resort.
 
 ## Layout
 
-- `piwakawaka.cgi/piwakawaka.cgi.c`: the CGI, style(9). Settings,
-  domains, routing by host name and path, the pages, Thunderbird's
+- `autoconfig.cgi/autoconfig.cgi.c`: the autoconfig part, style(9).
+  Settings, domains, routing by host name and path, the front door and
+  the other pages, the redirects from the old addresses, Thunderbird's
   config-v1.1.xml, the PACC document and its TXT record, the Apple
   profile and its signature.
 - `piwakawaka/piwakawaka.sh`: the root side, POSIX sh: `update` fills
@@ -32,7 +36,8 @@ resort.
 - No real host names or domains in the repository (conventions). Tests
   and examples use example.org, example.net and example.com. The real
   settings live on the mail host.
-- `tests/expected` is what the Worker served. A change to one of those
+- `tests/expected` is what the Worker served, and what has been
+  changed on purpose since. A change to one of those
   files is a change people will see: make it on purpose, never just to
   get the tests passing.
 - The PACC document is built from the settings alone, byte for byte the
@@ -45,8 +50,14 @@ resort.
 - Every address in a served domain gets the same answer, account or no
   account. Never read the logins themselves: the chroot holds domains
   only.
-- The CGI runs as `_piwakawaka` under its own slowcgi, chrooted to
-  `/var/piwakawaka`, so that the signing key is out of httpd's reach.
+- piwakawaka is the mail service's whole web side (decision 0003),
+  in parts, each with its own user, slowcgi and chroot, side by side
+  under `/var/piwakawaka` so that none can read another's. Pages for
+  people go on the mail domain itself, by path; `autoconfig.` and
+  `ua-auto-config.` are for mail programs only.
+- autoconfig.cgi runs as `_piwakawaka` under its own slowcgi, chrooted
+  to `/var/piwakawaka/autoconfig`, so that the signing key is out of
+  httpd's reach.
   httpd does not need the CGI in its own chroot: it splits the path
   without it, and slowcgi execs SCRIPT_FILENAME inside its own chroot
   (read in httpd's server_fcgi.c and slowcgi.c, December 2026).
@@ -55,7 +66,7 @@ resort.
   let alone IESG review: what piwakawaka serves follows
   draft-ietf-mailmaint-pacc-05, and its guidance may change (the
   maintainer, 4 December 2026). The revision is named in
-  piwakawaka.cgi.c and in piwakawaka.cgi(8). When a new one appears,
+  autoconfig.cgi.c and in autoconfig.cgi(8). When a new one appears,
   compare it with the one named, change the code and the manual to
   match, and name the new revision in both. A change to the PACC
   document changes its digest, so the TXT record in each zone has to

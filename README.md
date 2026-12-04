@@ -7,12 +7,14 @@ program for OpenBSD's httpd, run on the mail host itself, and it gives various
 types of client the information they need, hopefully packaged so that users
 don't need to know or do much. Notably, the user is in charge of passwords.
 
+- **People** start at `https://DOMAIN/`, the mail domain's own front
+  door: what the service is, how to set up a device, and whom to ask.
 - **Thunderbird and friends** (Thunderbird, Thunderbird for Android,
   Evolution, KMail, FairEmail and others) fetch
   `https://autoconfig.DOMAIN/mail/config-v1.1.xml` when someone types
   an address, and fill in the rest themselves.
 - **iPhone, iPad and Mac** look nothing up. For them,
-  `https://autoconfig.DOMAIN/` is a page that asks for the address and
+  `https://DOMAIN/setup` is a page that asks for the address and
   hands over a configuration profile: tap, install, type the password.
   The profile can be signed, with the certificate the host already has
   for those names.
@@ -32,8 +34,8 @@ looks like it's there to help.
 
 ## How it fits together
 
-- `piwakawaka.cgi`, in C, answers the requests. slowcgi(8) runs it as
-  its own user, `_piwakawaka`, chrooted to `/var/piwakawaka`, where it
+- `autoconfig.cgi`, in C, answers the requests. slowcgi(8) runs it as
+  its own user, `_piwakawaka`, chrooted to `/var/piwakawaka/autoconfig`, where it
   can read only what it has been given. It is pledged to `stdio rpath`
   and unveiled to that.
 - `piwakawaka`, a POSIX sh script run as root, gives it that: the
@@ -45,7 +47,13 @@ looks like it's there to help.
 
 So a new domain needs no change to piwakawaka at all: once it has a
 login in `passwd`, `piwakawaka update` picks it up. It still needs its
-two names in DNS, in the certificate and in httpd.conf.
+three names in DNS, in the certificate and in httpd.conf: the domain
+itself, and autoconfig and ua-auto-config under it.
+
+piwakawaka is meant to grow into the whole web side of a small mail
+service, one part at a time, each with its own user and chroot under
+`/var/piwakawaka`: autoconfig is the first, and changing passwords is
+next ([decision 0003](docs/decisions/0003-the-mail-service-web-side.md)).
 
 Every address in a served domain gets the same answer, whether or not
 it has an account, so the pages cannot be used to find out which
@@ -68,11 +76,11 @@ On OpenBSD, with httpd already serving something over TLS, and
 acme-client getting its certificates.
 [docs/setup.md](docs/setup.md) goes through it step by step.
 
-    doas useradd -c piwakawaka -d /var/piwakawaka -s /sbin/nologin _piwakawaka
+    doas useradd -c piwakawaka -d /var/piwakawaka/autoconfig -s /sbin/nologin _piwakawaka
     make && doas make install
 
 Then fill in `/etc/piwakawaka.conf` (piwakawaka.conf(5)), set up the
-slowcgi instance and httpd as piwakawaka.cgi(8) shows, and run
+slowcgi instance and httpd as autoconfig.cgi(8) shows, and run
 `doas piwakawaka update`.
 
 ## Building and testing
@@ -85,9 +93,10 @@ POSIX shell, and run on Linux as well as OpenBSD. Run them under `dash`
 and `bash --posix` as well as `sh`: `sh tests/run-tests.sh`. Some of
 the tests of `piwakawaka` itself are skipped when run as root.
 
-`tests/expected` holds replies byte for byte, as the first version of
-piwakawaka, a Cloudflare Worker, gave them. A change to one of them is a
-change that people will see.
+`tests/expected` holds replies byte for byte: most as the first
+version of piwakawaka, a Cloudflare Worker, gave them, and the rest as
+they were made on purpose since. A change to one of them is a change
+that people will see.
 
 ## Problems and suggestions
 

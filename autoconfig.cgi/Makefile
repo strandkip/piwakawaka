@@ -17,13 +17,13 @@
 # distribute it for any purpose without restriction. The disclaimer
 # above applies to it too.
 
-PROG=	piwakawaka.cgi
-MAN=	piwakawaka.cgi.8
-BINDIR=	/var/piwakawaka/cgi-bin
+PROG=	autoconfig.cgi
+MAN=	autoconfig.cgi.8
+BINDIR=	/var/piwakawaka/autoconfig/cgi-bin
 MANDIR=	/usr/local/man/man
 
-# slowcgi(8) runs it chrooted to /var/piwakawaka, which has no shared
-# libraries.
+# slowcgi(8) runs it chrooted to /var/piwakawaka/autoconfig, which has
+# no shared libraries.
 LDSTATIC=	${STATIC}
 LDADD+=		-lcrypto
 DPADD+=		${LIBCRYPTO}
@@ -32,15 +32,17 @@ CFLAGS+=	-Wall -Wextra -Wstrict-prototypes -Wmissing-prototypes
 CFLAGS+=	-Wmissing-declarations -Wshadow -Wpointer-arith -Wcast-qual
 CFLAGS+=	-Wsign-compare
 
-# The chroot: root's, with an etc that only _piwakawaka may read, which
+# The chroot, beside any other piwakawaka part's under /var/piwakawaka:
+# root's, with an etc that only _piwakawaka may read, which
 # piwakawaka(8) fills.
 beforeinstall:
 .if empty(DESTDIR)
 	@id _piwakawaka >/dev/null 2>&1 || { \
 		echo "There is no _piwakawaka user: see README.md."; exit 1; }
 	${INSTALL} -d -o root -g wheel -m 0755 /var/piwakawaka \
-	    /var/piwakawaka/cgi-bin
-	${INSTALL} -d -o root -g _piwakawaka -m 0750 /var/piwakawaka/etc
+	    /var/piwakawaka/autoconfig /var/piwakawaka/autoconfig/cgi-bin
+	${INSTALL} -d -o root -g _piwakawaka -m 0750 \
+	    /var/piwakawaka/autoconfig/etc
 .else
 	${INSTALL} -d ${DESTDIR}${BINDIR} ${DESTDIR}${MANDIR}8
 .endif
