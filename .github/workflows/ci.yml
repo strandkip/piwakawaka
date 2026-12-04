@@ -1,4 +1,4 @@
-# The tests, on every pull request and push to main, under three shells,
+# The tests, on every pull request and push to main, under four shells,
 # with gcc and clang, and the manual pages through mandoc. OpenBSD is
 # where piwakawaka runs, and where pledge and unveil are real; this
 # checks the rest.
@@ -18,9 +18,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: sudo apt-get update && sudo apt-get install -y libssl-dev libcrypt-dev mandoc dash
+      - run: sudo apt-get update && sudo apt-get install -y libssl-dev libcrypt-dev mandoc dash oksh
       - run: CC=gcc sh tests/run-tests.sh
       - run: CC=clang dash tests/run-tests.sh
       - run: CC=gcc bash --posix tests/run-tests.sh
+      # oksh is OpenBSD's sh, ported: it keeps a variable set in front of
+      # a function call after the call, as the other three do not.
+      - run: CC=clang oksh tests/run-tests.sh
       - run: mandoc -T lint -W warning piwakawaka/*.[58] autoconfig.cgi/*.8 password.cgi/*.8 piwakawaka-passwd/*.8
       - run: sh tools/check-licence .

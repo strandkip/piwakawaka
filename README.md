@@ -127,8 +127,8 @@ slowcgi instance and httpd as autoconfig.cgi(8) shows, and run
     make lint      # the manual pages, with mandoc
 
 The tests need a C compiler, OpenSSL or LibreSSL, openssl(1) and a
-POSIX shell, and run on Linux as well as OpenBSD. Run them under `dash`
-and `bash --posix` as well as `sh`: `sh tests/run-tests.sh`. Some of
+POSIX shell, and run on Linux as well as OpenBSD. Run them under `dash`,
+`bash --posix` and `oksh` as well as `sh`: `sh tests/run-tests.sh`. Some of
 the tests of `piwakawaka` itself are skipped when run as root.
 
 `tests/expected` holds replies byte for byte: most as the first
