@@ -23,6 +23,10 @@ resort.
   the other pages, the redirects from the old addresses, Thunderbird's
   config-v1.1.xml, the PACC document and its TXT record, the Apple
   profile and its signature.
+- `autoconfig.cgi/door.html`: the front door's text, title first, with
+  `{{domain}}`, `{{name}}`, `{{help}}` and `{{#help}}`…`{{/help}}`.
+  `mkdoor.awk` turns it into `door.h` at build time and refuses
+  anything else in `{{ }}`. Edit the text there, not in the C.
 - `password.cgi/password.cgi.c`: the password part's CGI, style(9):
   the form, the checks, dovecot's auth protocol, sealing into the
   spool.

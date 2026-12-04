@@ -46,9 +46,13 @@ trap 'rm -rf "$work"' EXIT
 CC=${CC:-cc}
 # _GNU_SOURCE is for glibc's vasprintf; OpenBSD ignores it.
 CFLAGS="-D_GNU_SOURCE -DPIWAKAWAKA_TESTING -Wall -Wextra -Werror"
+# The front door's text, made into C as the Makefile does.
+mkdir "$work/inc"
 # shellcheck disable=SC2086 # CFLAGS holds several flags
-if ! $CC $CFLAGS -o "$work/cgi" "$top/autoconfig.cgi/autoconfig.cgi.c" \
-    -lcrypto; then
+if ! awk -f "$top/autoconfig.cgi/mkdoor.awk" "$top/autoconfig.cgi/door.html" \
+    >"$work/inc/door.h" ||
+    ! $CC $CFLAGS -I"$work/inc" -o "$work/cgi" \
+    "$top/autoconfig.cgi/autoconfig.cgi.c" -lcrypto; then
   echo "Bail out! cannot build"
   exit 1
 fi
@@ -199,6 +203,26 @@ check "the front door" '[ "$(code)" = 200 ] && same door.html &&
 req example.net /
 check "the front door names the domain asked about" \
     'has "<h1>E-mail at example.net</h1>" && ! has "at example.org"'
+
+# door.html: mistakes in it stop the build.
+mkdoor()
+{
+  printf '%s\n' "$@" >"$work/door.html"
+  awk -f "$top/autoconfig.cgi/mkdoor.awk" "$work/door.html" >/dev/null 2>&1
+}
+check "door.html: a plain page is fine" 'mkdoor "T {{name}}" "" "<p>{{domain}}</p>"'
+check "door.html: an unknown placeholder is refused" \
+    '! mkdoor T "" "<p>{{domian}}</p>"'
+check "door.html: an unmatched brace pair is refused" \
+    '! mkdoor T "" "<p>{{domain}</p>"'
+check "door.html: the second line must be empty" '! mkdoor T "<p>x</p>"'
+check "door.html: {{#help}} needs its {{/help}}" \
+    '! mkdoor T "" "{{#help}}" "<p>x</p>" && ! mkdoor T "" "{{/help}}" &&
+    ! mkdoor T "" "{{#help}}" "{{#help}}" "{{/help}}" "{{/help}}"'
+check "door.html: quotes, backslashes and question marks survive" \
+    'mkdoor T "" "<p>\"a\\b??=</p>" &&
+    awk -f "$top/autoconfig.cgi/mkdoor.awk" "$work/door.html" |
+    grep -F "\"<p>\\\"a\\\\b\\?\\?=</p>\"" >/dev/null'
 req autoconfig.example.org /
 check "autoconfig's / goes to the form on the domain" \
     '[ "$(code)" = 301 ] &&
@@ -391,6 +415,10 @@ sed 's/^name.*/name Pīwakawaka "Mail" \\o\//' "$work/good.conf" \
 req ua-auto-config.example.org /.well-known/user-agent-configuration.json
 check "PACC: names are JSON-escaped" \
     'has "\"name\": \"Pīwakawaka \\\"Mail\\\" \\\\o/\","'
+req example.org /
+check "the front door: the name is HTML-escaped" \
+    'has "looked after by Pīwakawaka &quot;Mail&quot; \\o/." &&
+    ! has "Pīwakawaka \"Mail\""'
 printf 'certificate /x\nkey /y\n' >>"$ETC/piwakawaka.conf"
 req example.org /
 check "certificate and key are for piwakawaka(8)" '[ "$(code)" = 200 ]'

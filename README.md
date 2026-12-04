@@ -69,6 +69,11 @@ revision named above changes with it.
   profiles. `piwakawaka records` prints the DNS records each domain
   needs.
 
+The front door's words are in
+[`autoconfig.cgi/door.html`](autoconfig.cgi/door.html), which the build
+turns into C; the comment at the top of
+[`mkdoor.awk`](autoconfig.cgi/mkdoor.awk) says how to write it.
+
 So a new domain needs no change to piwakawaka at all: once it has a
 login in `passwd`, `piwakawaka update` picks it up. It still needs its
 three names in DNS, in the certificate and in httpd.conf: the domain

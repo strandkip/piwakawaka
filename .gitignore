@@ -4,3 +4,4 @@ autoconfig.cgi/autoconfig.cgi
 password.cgi/password.cgi
 piwakawaka-passwd/piwakawaka-passwd
 *.d
+autoconfig.cgi/door.h
