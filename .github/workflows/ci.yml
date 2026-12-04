@@ -1,4 +1,4 @@
-# The tests, on every pull request and push to main, under three shells,
+# The tests, on every pull request and push to main, under four shells,
 # with gcc and clang, and the manual pages through mandoc. OpenBSD is
 # where piwakawaka runs, and where pledge and unveil are real; this
 # checks the rest.
@@ -22,5 +22,15 @@ jobs:
       - run: CC=gcc sh tests/run-tests.sh
       - run: CC=clang dash tests/run-tests.sh
       - run: CC=gcc bash --posix tests/run-tests.sh
+      # OpenBSD's sh keeps a variable set in front of a function call
+      # after the call, as the other three do not. Ubuntu has no oksh, so
+      # build joksh, a port of OpenBSD's ksh, at its 1.0 release.
+      - uses: actions/checkout@v5
+        with:
+          repository: strandkip/joksh
+          ref: joksh-1.0
+          path: joksh
+      - run: cd joksh && ./configure && make
+      - run: CC=clang joksh/joksh tests/run-tests.sh
       - run: mandoc -T lint -W warning piwakawaka/*.[58] autoconfig.cgi/*.8 password.cgi/*.8 piwakawaka-passwd/*.8
       - run: sh tools/check-licence .

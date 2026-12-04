@@ -95,10 +95,11 @@ resort.
 
 ## Build and test
 
-    make test      # also: dash and bash --posix tests/run-tests.sh
+    make test      # also: dash, bash --posix and oksh tests/run-tests.sh
     make lint
 
 Off OpenBSD, pledge and unveil are no-ops, so test on OpenBSD before a
 release. For memory errors, run the tests with
 `CC="gcc -g -O1 -fsanitize=address,undefined"`. CI runs the tests on
-Ubuntu under sh, dash and bash --posix, with gcc and clang.
+Ubuntu under sh, dash, bash --posix and joksh (OpenBSD's sh, ported),
+with gcc and clang.

@@ -844,8 +844,14 @@ main(void)
 #endif
 	method = getenv("REQUEST_METHOD");
 	head = method != NULL && strcmp(method, "HEAD") == 0;
+	/*
+	 * rename(2) of the finished request in the spool counts as reading
+	 * its old name, so it needs rpath, to the end, and "r" on the
+	 * spool. The spool's own mode, 0730, still keeps the CGI from
+	 * listing it.
+	 */
 	if (unveil(etcdir, "r") == -1 || unveil(authsock, "rw") == -1 ||
-	    unveil(spooldir, "wc") == -1 ||
+	    unveil(spooldir, "rwc") == -1 ||
 	    pledge("stdio rpath wpath cpath unix", NULL) == -1)
 		respond(500, TEXT, NULL, "Cannot pledge\n");
 
@@ -854,8 +860,6 @@ main(void)
 	snprintf(keypath, sizeof(keypath), "%s/seal.pub", etcdir);
 	if (!seal_readkey(keypath, pk))
 		badconf("cannot read seal.pub");
-	if (pledge("stdio wpath cpath unix", NULL) == -1)
-		respond(500, TEXT, NULL, "Cannot pledge\n");
 
 	if (method == NULL || (!head && strcmp(method, "GET") != 0 &&
 	    strcmp(method, "POST") != 0))

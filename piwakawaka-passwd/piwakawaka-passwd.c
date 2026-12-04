@@ -643,6 +643,14 @@ main(int argc, char *argv[])
 	    unveil(smtpctl, "x") == -1 || unveil(doveadm, "x") == -1 ||
 	    unveil(sendmail, "x") == -1)
 		err(1, "unveil");
+#ifdef PIWAKAWAKA_TESTING
+	/*
+	 * The tests' stand-ins for smtpctl, doveadm and sendmail are shell
+	 * scripts, and executing one needs its interpreter unveiled too.
+	 */
+	if (unveil("/bin/sh", "x") == -1)
+		err(1, "unveil");
+#endif
 	{
 		char	tmp[PATH_MAX];
 
