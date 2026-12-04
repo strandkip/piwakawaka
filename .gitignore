@@ -1,3 +1,6 @@
 *.o
-piwakawaka.cgi/piwakawaka.cgi
+autoconfig.cgi/autoconfig.cgi
 *.core
+password.cgi/password.cgi
+piwakawaka-passwd/piwakawaka-passwd
+*.d

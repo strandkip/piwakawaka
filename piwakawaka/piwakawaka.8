@@ -17,16 +17,18 @@
 .\" distribute it for any purpose without restriction. The disclaimer
 .\" above applies to it too.
 .\"
-.Dd December 3, 2026
+.Dd December 4, 2026
 .Dt PIWAKAWAKA 8
 .Os
 .Sh NAME
 .Nm piwakawaka
-.Nd prepare piwakawaka.cgi, and print the DNS records it needs
+.Nd prepare autoconfig.cgi, and print the DNS records it needs
 .Sh SYNOPSIS
 .Nm
 .Op Fl C Ar chroot
 .Op Fl f Ar file
+.Op Fl K Ar keydir
+.Op Fl P Ar chroot
 .Op Fl t Ar passwd
 .Cm update
 .Nm
@@ -34,7 +36,7 @@
 .Cm records
 .Op Ar domain ...
 .Sh DESCRIPTION
-.Xr piwakawaka.cgi 8
+.Xr autoconfig.cgi 8
 runs chrooted, as its own user, and can read nothing outside its
 chroot.
 .Nm
@@ -54,8 +56,18 @@ The files are readable by root and group
 .Dq _piwakawaka
 alone.
 .Pp
+If
+.Xr password.cgi 8
+is installed, it gives that the same settings and domains, and the
+public key that seals its requests,
+.Pa /etc/piwakawaka/seal.pub ,
+which
+.Ic piwakawaka-passwd -g
+makes.
+Never the private key.
+.Pp
 It then asks
-.Xr piwakawaka.cgi 8
+.Xr autoconfig.cgi 8
 for a profile, in its chroot, and if the answer is not right, prints
 what went wrong and exits 1.
 It prints nothing when all is well.
@@ -79,10 +91,16 @@ The options are for testing, and name other places:
 .Bl -tag -width Ds
 .It Fl C Ar chroot
 The chroot, instead of
-.Pa /var/piwakawaka .
+.Pa /var/piwakawaka/autoconfig .
 .It Fl f Ar file
 The settings, instead of
 .Pa /etc/piwakawaka.conf .
+.It Fl K Ar keydir
+Where the public key is, instead of
+.Pa /etc/piwakawaka .
+.It Fl P Ar chroot
+The password chroot, instead of
+.Pa /var/piwakawaka/password .
 .It Fl t Ar passwd
 The passwd table, instead of
 .Pa /etc/mail/passwd .
@@ -94,9 +112,13 @@ The settings.
 .It Pa /etc/mail/passwd
 .Xr smtpd 8 Ns 's
 logins, from which the mail domains come.
-.It Pa /var/piwakawaka/etc/
+.It Pa /var/piwakawaka/autoconfig/etc/
 What
-.Xr piwakawaka.cgi 8
+.Xr autoconfig.cgi 8
+reads.
+.It Pa /var/piwakawaka/password/etc/
+What
+.Xr password.cgi 8
 reads.
 .El
 .Sh EXIT STATUS
@@ -104,7 +126,9 @@ reads.
 .Sh SEE ALSO
 .Xr piwakawaka.conf 5 ,
 .Xr table 5 ,
-.Xr piwakawaka.cgi 8 ,
+.Xr autoconfig.cgi 8 ,
+.Xr password.cgi 8 ,
+.Xr piwakawaka-passwd 8 ,
 .Xr smtpd 8
 .Sh AUTHORS
 .An Joe Abley ,

@@ -17,36 +17,44 @@
 .\" distribute it for any purpose without restriction. The disclaimer
 .\" above applies to it too.
 .\"
-.Dd December 3, 2026
-.Dt PIWAKAWAKA.CGI 8
+.Dd December 4, 2026
+.Dt AUTOCONFIG.CGI 8
 .Os
 .Sh NAME
-.Nm piwakawaka.cgi
-.Nd mail account autoconfiguration
+.Nm autoconfig.cgi
+.Nd front door for a mail service, and mail account autoconfiguration
 .Sh SYNOPSIS
-.Nm /var/piwakawaka/cgi-bin/piwakawaka.cgi
+.Nm /var/piwakawaka/autoconfig/cgi-bin/autoconfig.cgi
 .Sh DESCRIPTION
 .Nm
-tells mail programs, and the people using them, how to reach a mail
-account on this host.
+is the part of piwakawaka that tells people, and their mail programs,
+how to reach a mail account on this host.
 .Xr slowcgi 8
 runs it for
 .Xr httpd 8 ,
 as the user
 .Dq _piwakawaka ,
 chrooted to that user's home,
-.Pa /var/piwakawaka .
+.Pa /var/piwakawaka/autoconfig .
 For each mail domain
 .Ar D
 that
 .Xr piwakawaka 8
-has listed, it answers on two names:
+has listed, it answers on three names.
+The pages for people are on
+.Ar D
+itself:
 .Bl -tag -width Ds
-.It Pa https://autoconfig. Ns Ar D Ns Pa /
+.It Pa https:// Ns Ar D Ns Pa /
+The front door: what the service is, a way to set up a phone or
+computer, a way to change a password, and, if the settings give
+.Ic help ,
+where to ask for help or for an address.
+.It Pa https:// Ns Ar D Ns Pa /setup
 A page that asks for an e-mail address, and then says how to add that
 account to the device in use, in words meant for people who do not
 know what IMAP is.
-.It Pa https://autoconfig. Ns Ar D Ns Pa /profile?address= Ns Ar A
+.It Pa https:// Ns Ar D Ns Pa /profile?address= Ns Ar A
 An Apple configuration profile that adds account
 .Ar A
 to an iPhone, iPad or Mac.
@@ -56,9 +64,23 @@ If
 has given
 .Nm
 a certificate and key, the profile is signed with them.
+.It Pa https:// Ns Ar D Ns Pa /.well-known/autoconfig/mail/config-v1.1.xml
+Thunderbird's file, where it looks after trying
+.Pa autoconfig. Ns Ar D .
+.El
+.Pp
+The other two names are for mail programs, which look for them:
+.Bl -tag -width Ds
 .It Pa https://autoconfig. Ns Ar D Ns Pa /mail/config-v1.1.xml
 The file that Thunderbird, and many other mail programs, fetch when
 someone types an address.
+.Pa / ,
+.Pa /setup
+and
+.Pa /profile
+on this name, where the pages for people were before, redirect to the
+same path and query on
+.Ar D .
 .It Pa https://ua-auto-config. Ns Ar D Ns Pa /.well-known/user-agent-configuration.json
 The same settings in the newer PACC format.
 .It Pa https://autoconfig. Ns Ar D Ns Pa /records
@@ -68,6 +90,14 @@ zone needs, as
 .Ic piwakawaka records
 prints them.
 .El
+.Pp
+.Pa /password
+on
+.Ar D
+belongs to
+.Xr password.cgi 8 ;
+.Xr httpd 8
+sends it there.
 .Pp
 Every address in a listed domain gets the same answer, whether or not
 it has an account, so that
@@ -92,7 +122,7 @@ If its settings are wrong it answers every request with 500 and a line
 saying what is wrong.
 .Sh FILES
 .Bl -tag -width Ds -compact
-.It Pa /var/piwakawaka/etc/
+.It Pa /var/piwakawaka/autoconfig/etc/
 What
 .Xr piwakawaka 8
 gives
@@ -114,9 +144,9 @@ as its own user, so that neither
 nor other CGI programs can read the signing key:
 .Bd -literal -offset indent
 # ln -s /etc/rc.d/slowcgi /etc/rc.d/slowcgi_piwakawaka
+# rcctl enable slowcgi_piwakawaka
 # rcctl set slowcgi_piwakawaka flags \e
     -u _piwakawaka -s /var/www/run/piwakawaka.sock
-# rcctl enable slowcgi_piwakawaka
 # rcctl start slowcgi_piwakawaka
 .Ed
 .Pp
@@ -124,7 +154,8 @@ In
 .Xr httpd.conf 5 ,
 one server takes all the names, with the others as aliases:
 .Bd -literal -offset indent
-server "autoconfig.example.org" {
+server "example.org" {
+	alias "autoconfig.example.org"
 	alias "ua-auto-config.example.org"
 	listen on * tls port 443
 	tls {
@@ -133,13 +164,15 @@ server "autoconfig.example.org" {
 	}
 	location "/*" {
 		fastcgi socket "/run/piwakawaka.sock"
-		root "/cgi-bin/piwakawaka.cgi"
+		root "/cgi-bin/autoconfig.cgi"
 	}
 }
 .Ed
 .Sh SEE ALSO
+.Xr httpd.conf 5 ,
 .Xr piwakawaka.conf 5 ,
 .Xr httpd 8 ,
+.Xr password.cgi 8 ,
 .Xr piwakawaka 8 ,
 .Xr slowcgi 8
 .Sh STANDARDS

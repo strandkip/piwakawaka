@@ -3,28 +3,40 @@
 Read the [Strandkip conventions](https://github.com/strandkip/conventions)
 first. This file covers what is specific to piwakawaka. The design is
 in [docs/decisions/0002-cgi-on-the-mail-host.md](docs/decisions/0002-cgi-on-the-mail-host.md),
-which replaces most of 0001.
+which replaces most of 0001, and
+[0003](docs/decisions/0003-the-mail-service-web-side.md), which adds to
+it.
 
 ## What it is for
 
-Mail account autoconfiguration for a small mail host, first the
-maintainer's own, for people who do not know what IMAP is. Every word a
+The web side of a small mail host, first the maintainer's own, for
+people who do not know what IMAP is: a front door at each mail domain,
+mail account autoconfiguration, and, next, changing passwords. Every word a
 person sees should make sense to them: no ports, no protocol names,
 except in the one folded "server settings" table that is the last
 resort.
 
 ## Layout
 
-- `piwakawaka.cgi/piwakawaka.cgi.c`: the CGI, style(9). Settings,
-  domains, routing by host name and path, the pages, Thunderbird's
+- `autoconfig.cgi/autoconfig.cgi.c`: the autoconfig part, style(9).
+  Settings, domains, routing by host name and path, the front door and
+  the other pages, the redirects from the old addresses, Thunderbird's
   config-v1.1.xml, the PACC document and its TXT record, the Apple
   profile and its signature.
+- `password.cgi/password.cgi.c`: the password part's CGI, style(9):
+  the form, the checks, dovecot's auth protocol, sealing into the
+  spool.
+- `piwakawaka-passwd/piwakawaka-passwd.c`: root's side of it, run from
+  cron: opens the spool, checks again, rewrites `/etc/mail/passwd`.
+- `common/seal.c`: X25519 and AES-256-GCM sealing, shared by the two.
 - `piwakawaka/piwakawaka.sh`: the root side, POSIX sh: `update` fills
-  the chroot, `records` prints DNS records by asking the CGI.
+  the chroots, `records` prints DNS records by asking the CGI.
 - `piwakawaka.conf`, `httpd.conf`: examples, installed under
   `/usr/local/share/examples/piwakawaka`.
-- `tests/run-tests.sh`: the tests, POSIX sh, TAP. `tests/expected`:
-  replies byte for byte.
+- `tests/run-tests.sh`: the tests, POSIX sh, TAP, and
+  `tests/password.sh`, which it reads, for the password part.
+  `tests/pwtool.c` stands in for dovecot's auth socket and makes and
+  checks hashes. `tests/expected`: replies byte for byte.
 - `docs/setup.md`: installing it on a mail host.
 
 ## Rules learnt so far
@@ -32,7 +44,8 @@ resort.
 - No real host names or domains in the repository (conventions). Tests
   and examples use example.org, example.net and example.com. The real
   settings live on the mail host.
-- `tests/expected` is what the Worker served. A change to one of those
+- `tests/expected` is what the Worker served, and what has been
+  changed on purpose since. A change to one of those
   files is a change people will see: make it on purpose, never just to
   get the tests passing.
 - The PACC document is built from the settings alone, byte for byte the
@@ -45,17 +58,33 @@ resort.
 - Every address in a served domain gets the same answer, account or no
   account. Never read the logins themselves: the chroot holds domains
   only.
-- The CGI runs as `_piwakawaka` under its own slowcgi, chrooted to
-  `/var/piwakawaka`, so that the signing key is out of httpd's reach.
+- piwakawaka is the mail service's whole web side (decision 0003),
+  in parts, each with its own user, slowcgi and chroot, side by side
+  under `/var/piwakawaka` so that none can read another's. Pages for
+  people go on the mail domain itself, by path; `autoconfig.` and
+  `ua-auto-config.` are for mail programs only.
+- autoconfig.cgi runs as `_piwakawaka` under its own slowcgi, chrooted
+  to `/var/piwakawaka/autoconfig`, so that the signing key is out of
+  httpd's reach.
   httpd does not need the CGI in its own chroot: it splits the path
   without it, and slowcgi execs SCRIPT_FILENAME inside its own chroot
   (read in httpd's server_fcgi.c and slowcgi.c, December 2026).
 - No JavaScript in any page, and the Content-Security-Policy says so.
+- The password part: no hash ever enters a chroot, and the CGI's word
+  is never enough. piwakawaka-passwd checks the current password
+  itself with crypt_checkpass(3), and the new-password rules again,
+  so a compromised CGI can set no one's password. Keep both checks,
+  and keep the rules (12 characters to 72 bytes) the same in both
+  programs. Requests never sit in the spool in plaintext.
+- Off OpenBSD, the tests get bcrypt from libxcrypt (`-lcrypt`, package
+  libcrypt-dev), shimmed into crypt_checkpass and crypt_newhash. The
+  stand-in for dovecot follows its auth protocol as documented; check
+  against a real dovecot before trusting a change to that code.
 - PACC is an Internet-Draft, not yet through working group last call,
   let alone IESG review: what piwakawaka serves follows
   draft-ietf-mailmaint-pacc-05, and its guidance may change (the
   maintainer, 4 December 2026). The revision is named in
-  piwakawaka.cgi.c and in piwakawaka.cgi(8). When a new one appears,
+  autoconfig.cgi.c and in autoconfig.cgi(8). When a new one appears,
   compare it with the one named, change the code and the manual to
   match, and name the new revision in both. A change to the PACC
   document changes its digest, so the TXT record in each zone has to

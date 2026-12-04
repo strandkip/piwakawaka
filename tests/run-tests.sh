@@ -19,15 +19,16 @@
 # distribute it for any purpose without restriction. The disclaimer
 # above applies to it too.
 #
-# Builds piwakawaka.cgi with -DPIWAKAWAKA_TESTING, which lets the
+# Builds autoconfig.cgi with -DPIWAKAWAKA_TESTING, which lets the
 # environment name its settings directory, and calls it as slowcgi(8)
 # would. Prints TAP; exits non-zero if any test fails. Off OpenBSD,
 # pledge(2) and unveil(2) are no-ops, so only there do these tests check
 # them too.
 #
-# tests/expected holds replies byte for byte: they are what the first
-# version, a Cloudflare Worker, gave for the same requests, and any
-# change to them is a change people will see.
+# tests/expected holds replies byte for byte: most are what the first
+# version, a Cloudflare Worker, gave for the same requests, and the rest
+# were made on purpose since. Any change to them is a change people
+# will see.
 #
 # Keep this portable: POSIX sh and awk, nothing GNU-only.
 #
@@ -46,7 +47,7 @@ CC=${CC:-cc}
 # _GNU_SOURCE is for glibc's vasprintf; OpenBSD ignores it.
 CFLAGS="-D_GNU_SOURCE -DPIWAKAWAKA_TESTING -Wall -Wextra -Werror"
 # shellcheck disable=SC2086 # CFLAGS holds several flags
-if ! $CC $CFLAGS -o "$work/cgi" "$top/piwakawaka.cgi/piwakawaka.cgi.c" \
+if ! $CC $CFLAGS -o "$work/cgi" "$top/autoconfig.cgi/autoconfig.cgi.c" \
     -lcrypto; then
   echo "Bail out! cannot build"
   exit 1
@@ -150,9 +151,9 @@ same()
 }
 
 # The replies the Worker gave.
-req autoconfig.example.org /
+req example.org /setup
 check "the form" '[ "$(code)" = 200 ] && same form.html'
-req autoconfig.example.net /
+req example.net /setup
 check "the form for another domain" 'same form-net.html'
 req autoconfig.example.org /mail/config-v1.1.xml 'emailaddress=a%40example.org'
 check "Thunderbird's file" '[ "$(code)" = 200 ] && same config-v1.1.xml &&
@@ -168,31 +169,62 @@ check "the PACC document" '[ "$(code)" = 200 ] && same pacc.json &&
 req autoconfig.example.org /style.css
 check "the stylesheet" 'same style.css &&
     [ "$(header Content-Type)" = "text/css; charset=utf-8" ]'
-req -a "$IPHONE" autoconfig.example.org /setup \
+req -a "$IPHONE" example.org /setup \
     'address=Jo.Bloggs%40Example.ORG&name=Jo+Bloggs'
 check "the setup page, on an iPhone" '[ "$(code)" = 200 ] &&
     same setup-apple.html && [ "$(header Cache-Control)" = no-store ]'
-req -a "$ANDROID" autoconfig.example.org /setup 'address=jo%40example.net&name='
+req -a "$ANDROID" example.org /setup 'address=jo%40example.net&name='
 check "the setup page, on Android" 'same setup-android.html'
-req autoconfig.example.org /setup 'address=o%27b%26c%40example.org'
+req example.org /setup 'address=o%27b%26c%40example.org'
 check "the setup page escapes the address" 'same setup-other.html'
-req autoconfig.example.org /profile \
+req example.org /profile \
     'address=jo.bloggs%40example.org&name=Jo+Bloggs'
 check "the Apple profile" '[ "$(code)" = 200 ] && same profile.mobileconfig &&
     [ "$(header Content-Type)" = application/x-apple-aspen-config ] &&
     [ "$(header Content-Disposition)" = \
     "attachment; filename=\"example.org.mobileconfig\"" ]'
-req autoconfig.example.org /profile 'address=jo%40example.net'
+req example.org /profile 'address=jo%40example.net'
 check "the Apple profile, with no name" 'same profile-noname.mobileconfig'
-req autoconfig.example.org /setup 'address='
+req example.org /setup 'address='
 check "no address goes back to the form" '[ "$(code)" = 400 ] &&
     same form-empty.html'
-req autoconfig.example.org /setup 'address=%3Cb%3Ex%40example.com'
+req example.org /setup 'address=%3Cb%3Ex%40example.com'
 check "a wrong address goes back to the form, escaped" \
     '[ "$(code)" = 400 ] && same form-wrong.html'
 
-# Headers.
+# The front door, and the names for mail programs.
+req example.org /
+check "the front door" '[ "$(code)" = 200 ] && same door.html &&
+    [ "$(header Content-Type)" = "text/html; charset=utf-8" ]'
+req example.net /
+check "the front door names the domain asked about" \
+    'has "<h1>E-mail at example.net</h1>" && ! has "at example.org"'
 req autoconfig.example.org /
+check "autoconfig's / goes to the form on the domain" \
+    '[ "$(code)" = 301 ] &&
+    [ "$(header Location)" = https://example.org/setup ]'
+req autoconfig.example.net /setup 'address=jo%40example.net&name=Jo'
+check "old links to the setup page are sent on, query and all" \
+    '[ "$(code)" = 301 ] && [ "$(header Location)" = \
+    "https://example.net/setup?address=jo%40example.net&name=Jo" ]'
+req autoconfig.example.org /profile 'address=jo%40example.org'
+check "old links to the profile are sent on" \
+    '[ "$(header Location)" = "https://example.org/profile?address=jo%40example.org" ]'
+req autoconfig.example.org /setup "$(printf 'address=x\r\nX-Evil: 1')"
+check "a query that does not belong in a header is dropped" \
+    '[ "$(header Location)" = https://example.org/setup ] &&
+    [ -z "$(header X-Evil)" ]'
+req example.org /.well-known/autoconfig/mail/config-v1.1.xml
+check "Thunderbird's file on the domain itself" \
+    '[ "$(code)" = 200 ] && same config-v1.1.xml'
+for p in /password /.well-known/user-agent-configuration.json /setup/ /x
+do
+  req example.org "$p"
+  check "not found on the domain: $p" '[ "$(code)" = 404 ]'
+done
+
+# Headers.
+req example.org /setup
 check "a strict Content-Security-Policy" '[ "$(header \
     Content-Security-Policy)" = "default-src '"'none'"'; style-src '"'self'"'; form-action '"'self'"'; base-uri '"'none'"'; frame-ancestors '"'none'"'" ]'
 check "the other security headers" \
@@ -202,18 +234,21 @@ check "the other security headers" \
 check "Content-Length is right" \
     '[ "$(header Content-Length)" -eq "$(wc -c <"$work/b")" ]'
 check "no JavaScript" '! grep -i "<script" "$work/b" >/dev/null'
-req -m HEAD autoconfig.example.org /
+req -m HEAD example.org /
 check "HEAD has headers and no body" '[ "$(code)" = 200 ] &&
     [ ! -s "$work/b" ] && [ "$(header Content-Length)" -gt 0 ]'
-req -m POST autoconfig.example.org /
+req -m POST example.org /
 check "POST is refused" '[ "$(code)" = 405 ] &&
     [ "$(header Allow)" = "GET, HEAD" ]'
 
 # Host names.
-req AUTOCONFIG.Example.ORG.:443 /
+req AUTOCONFIG.Example.ORG.:443 /mail/config-v1.1.xml
 check "host names in any case, with a port and a dot" '[ "$(code)" = 200 ]'
-for h in autoconfig.example.com ua-auto-config.example.com example.org \
-    www.example.org autoconfig.sub.example.org "" autoconfig.
+req Example.ORG.:443 /
+check "the domain itself, the same way" '[ "$(code)" = 200 ]'
+for h in autoconfig.example.com ua-auto-config.example.com example.com \
+    www.example.org sub.example.org autoconfig.sub.example.org "" \
+    autoconfig.
 do
   req "$h" /
   check "not found: host '$h'" '[ "$(code)" = 404 ]'
@@ -227,7 +262,7 @@ do
 done
 
 # Addresses.
-req autoconfig.example.org /setup 'address=+Jane.Doe%40Example.ORG.+'
+req example.org /setup 'address=+Jane.Doe%40Example.ORG.+'
 check "addresses are trimmed and lowered" '[ "$(code)" = 200 ] &&
     has "<code>jane.doe@example.org</code>"'
 for a in "jane" "%40example.org" "jane%40" "jane%40example.com" \
@@ -236,32 +271,32 @@ for a in "jane" "%40example.org" "jane%40" "jane%40example.com" \
     "jane%40example.org%40example.org" "jane%40example.org%00" \
     "$(awk 'BEGIN { while (n++ < 65) printf "x" }')%40example.org"
 do
-  req autoconfig.example.org /profile "address=$a"
+  req example.org /profile "address=$a"
   check "refused: $a" '[ "$(code)" = 400 ]'
 done
-req autoconfig.example.org /profile "address=jane%40example.org%40example.net"
+req example.org /profile "address=jane%40example.org%40example.net"
 check "the last @ divides the address" '[ "$(code)" = 400 ]'
-req autoconfig.example.org /setup 'name=x&address=jane%40example.org'
+req example.org /setup 'name=x&address=jane%40example.org'
 check "parameters in any order" '[ "$(code)" = 200 ]'
-req autoconfig.example.org /setup 'address=nobody-at-all%40example.org'
+req example.org /setup 'address=nobody-at-all%40example.org'
 cp "$work/b" "$work/nobody"
-req autoconfig.example.org /setup 'address=postmaster%40example.org'
+req example.org /setup 'address=postmaster%40example.org'
 check "no difference between accounts, apart from the address" \
     '[ "$(sed s/nobody-at-all/postmaster/g "$work/nobody" | cksum)" = \
     "$(cksum <"$work/b")" ]'
 
 # Names.
-req autoconfig.example.org /profile \
+req example.org /profile \
     "address=j%40example.org&name=+%01A%C2%85B%7FC$(awk \
     'BEGIN { while (n++ < 100) printf "x" }')+"
 check "names lose control characters and are cut to 64" \
     'has "<string>ABC$(awk "BEGIN { while (n++ < 61) printf \"x\" }")</string>"'
-req autoconfig.example.org /profile 'address=j%40example.org&name=%FF%FE'
+req example.org /profile 'address=j%40example.org&name=%FF%FE'
 check "a name that is not UTF-8 is dropped" '! has EmailAccountName'
-req autoconfig.example.org /profile 'address=j%40example.org&name=A+%3C%26%3E'
+req example.org /profile 'address=j%40example.org&name=A+%3C%26%3E'
 check "names are escaped in the profile" \
     'has "<string>A &lt;&amp;&gt;</string>"'
-req -a "$IPHONE" autoconfig.example.org /setup \
+req -a "$IPHONE" example.org /setup \
     'address=jane%40example.org&name=Jane+%3CDoe%3E'
 check "names are carried, encoded, to the profile link" \
     'has "/profile?address=jane%40example.org&amp;name=Jane+%3CDoe%3E" &&
@@ -270,18 +305,18 @@ check "names are carried, encoded, to the profile link" \
 # Devices.
 for ua in "$IPHONE" "$IPAD" "$MAC"
 do
-  req -a "$ua" autoconfig.example.org /setup 'address=j%40example.org'
+  req -a "$ua" example.org /setup 'address=j%40example.org'
   check "Apple first: $ua" '[ "$(awk "/iPhone, iPad or Mac/ { print NR }" \
       "$work/b")" -lt "$(awk "/Thunderbird and most/ { print NR }" \
       "$work/b")" ]'
 done
-req -a "$ANDROID" autoconfig.example.org /setup 'address=j%40example.org'
+req -a "$ANDROID" example.org /setup 'address=j%40example.org'
 check "Android first on Android" 'has "Android phone or tablet" &&
     [ "$(awk "/Android phone/ { print NR }" "$work/b")" -lt \
     "$(awk "/iPhone, iPad or Mac/ { print NR }" "$work/b")" ]'
 for ua in "$WINDOWS" ""
 do
-  req -a "$ua" autoconfig.example.org /setup 'address=j%40example.org'
+  req -a "$ua" example.org /setup 'address=j%40example.org'
   check "Thunderbird first: '$ua'" '[ "$(awk "/Thunderbird and most/ \
       { print NR }" "$work/b")" -lt "$(awk "/iPhone, iPad or Mac/ \
       { print NR }" "$work/b")" ]'
@@ -293,11 +328,11 @@ uuids()
   sed -n '/<key>PayloadUUID<\/key>/{n;s/.*<string>\(.*\)<\/string>/\1/p;}' \
       "$work/b"
 }
-req autoconfig.example.org /profile 'address=jane%40example.org'
+req example.org /profile 'address=jane%40example.org'
 u1=$(uuids)
-req autoconfig.example.org /profile 'address=jane%40example.org&name=Jane'
+req example.org /profile 'address=jane%40example.org&name=Jane'
 u2=$(uuids)
-req autoconfig.example.org /profile 'address=john%40example.org'
+req example.org /profile 'address=john%40example.org'
 u3=$(uuids)
 check "two version 8 UUIDs" '[ "$(echo "$u1" | grep -c \
     "^[0-9A-F]\{8\}-[0-9A-F]\{4\}-8[0-9A-F]\{3\}-[89AB][0-9A-F]\{3\}-[0-9A-F]\{12\}$")" = 2 ]'
@@ -345,15 +380,19 @@ sed '/^short-name/d; /^help/d' "$work/good.conf" >"$ETC/piwakawaka.conf"
 req ua-auto-config.example.org /.well-known/user-agent-configuration.json
 check "no short-name: the name, and no shortName in PACC" \
     '[ "$(code)" = 200 ] && ! has shortName'
-req autoconfig.example.org /
-check "no help: no help link" '! has "Ask for help"'
+req example.org /setup
+check "no help: no help link" '[ "$(code)" = 200 ] && ! has "Ask for help"'
+req example.org /
+check "no help: the front door leaves out what needs it" \
+    '[ "$(code)" = 200 ] && ! has "ask for help" && ! has "get in touch" &&
+    has "/setup"'
 sed 's/^name.*/name Pīwakawaka "Mail" \\o\//' "$work/good.conf" \
     >"$ETC/piwakawaka.conf"
 req ua-auto-config.example.org /.well-known/user-agent-configuration.json
 check "PACC: names are JSON-escaped" \
     'has "\"name\": \"Pīwakawaka \\\"Mail\\\" \\\\o/\","'
 printf 'certificate /x\nkey /y\n' >>"$ETC/piwakawaka.conf"
-req autoconfig.example.org /
+req example.org /
 check "certificate and key are for piwakawaka(8)" '[ "$(code)" = 200 ]'
 cp "$work/good.conf" "$ETC/piwakawaka.conf"
 long=$(awk 'BEGIN { while (n++ < 64) printf "x" }')
@@ -366,7 +405,7 @@ do
       '[ "$(code)" = 500 ]'
 done
 printf 'Example.ORG\n\nexample.net\n' >"$ETC/domains"
-req autoconfig.example.org /
+req example.org /
 check "domains in any case, blank lines skipped" '[ "$(code)" = 200 ]'
 
 # Signing.
@@ -381,7 +420,7 @@ if command -v openssl >/dev/null 2>&1; then
   cd - >/dev/null || exit 1
   cat "$work/leaf.crt" "$work/ca.crt" >"$ETC/signing.crt"
   cp "$work/leaf.key" "$ETC/signing.key"
-  req autoconfig.example.org /profile 'address=jo%40example.net'
+  req example.org /profile 'address=jo%40example.net'
   before=$failures
   check "a signed profile verifies, and holds the same profile" \
       '[ "$(code)" = 200 ] && openssl smime -verify -inform der \
@@ -392,14 +431,14 @@ if command -v openssl >/dev/null 2>&1; then
   check "the signer is the certificate's" 'openssl pkcs7 -inform der \
       -in "$work/b" -print_certs -noout | grep CN.*autoconfig.example.org \
       >/dev/null'
-  req -a "$IPHONE" autoconfig.example.org /setup 'address=jo%40example.net'
+  req -a "$IPHONE" example.org /setup 'address=jo%40example.net'
   check "the page does not call a signed profile unsigned" \
       '[ "$(code)" = 200 ] && ! has unverified'
   cp "$work/ca.key" "$ETC/signing.key"
-  req autoconfig.example.org /profile 'address=jo%40example.net'
+  req example.org /profile 'address=jo%40example.net'
   check "a key that does not match is an error" '[ "$(code)" = 500 ]'
   rm "$ETC/signing.key"
-  req autoconfig.example.org /profile 'address=jo%40example.net'
+  req example.org /profile 'address=jo%40example.net'
   check "a certificate without a key is an error" '[ "$(code)" = 500 ]'
   rm "$ETC/signing.crt"
 else
@@ -409,7 +448,7 @@ fi
 # piwakawaka(8), the root side. As root it would chown to _piwakawaka
 # and run the CGI in its chroot, so those parts are left to OpenBSD.
 if [ "$(id -u)" -ne 0 ]; then
-  P="sh $top/piwakawaka/piwakawaka.sh"
+  P="sh $top/piwakawaka/piwakawaka.sh -P $work/nopw"
   R=$work/root
   mkdir "$R"
   cat >"$work/passwd" <<'EOF'
@@ -453,6 +492,18 @@ EOF
 else
   echo "# skipped: piwakawaka(8), since the tests run as root"
 fi
+
+# The password part, in a file of its own.
+case $(uname) in
+  OpenBSD)
+    CRYPTLIB=
+    ;;
+
+  *)
+    CRYPTLIB=-lcrypt
+    ;;
+esac
+. "$here/password.sh"
 
 echo "1..$tests"
 [ "$failures" -eq 0 ]

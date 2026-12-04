@@ -17,16 +17,19 @@
 .\" distribute it for any purpose without restriction. The disclaimer
 .\" above applies to it too.
 .\"
-.Dd December 3, 2026
+.Dd December 4, 2026
 .Dt PIWAKAWAKA.CONF 5
 .Os
 .Sh NAME
 .Nm piwakawaka.conf
-.Nd settings for piwakawaka.cgi
+.Nd settings for autoconfig.cgi
 .Sh DESCRIPTION
 .Nm
 holds the settings for
-.Xr piwakawaka.cgi 8 .
+.Xr autoconfig.cgi 8 ,
+.Xr password.cgi 8
+and
+.Xr piwakawaka-passwd 8 .
 .Xr piwakawaka 8
 copies it to where the CGI can read it; run
 .Ic piwakawaka update
@@ -64,15 +67,25 @@ Required.
 Keep it fixed: with a new one, a profile installed again adds a second
 account instead of replacing the first.
 .It Ic help Ar URL
-A link shown on every page as
-.Dq Ask for help .
+Where people can ask for help, such as a
+.Ql mailto:
+link.
+Each page links to it as
+.Dq Ask for help ,
+and the front door also gives it as the way to ask for an address.
+Without it, the front door leaves both out.
+.It Ic mail-from Ar address
+The address that
+.Xr piwakawaka-passwd 8
+sends its mail from, when a password has been changed.
+Required if the password part is installed.
 .It Ic certificate Ar file
 .It Ic key Ar file
 A certificate, followed by its chain, and its key, in PEM, to sign Apple
 profiles with; one with a name the people installing them will
 recognise, such as the one
 .Xr httpd 8
-uses for the autoconfig names.
+uses for the mail domains' names.
 Give both or neither.
 Without them, profiles go unsigned, and devices call them unverified.
 .El
@@ -99,9 +112,12 @@ imap		mail.example.com
 submission	mail.example.com
 profile-prefix	com.example
 help		mailto:help@example.com
+mail-from	postmaster@example.com
 certificate	/etc/ssl/mail-autoconfig.fullchain.pem
 key		/etc/ssl/private/mail-autoconfig.key
 .Ed
 .Sh SEE ALSO
+.Xr autoconfig.cgi 8 ,
+.Xr password.cgi 8 ,
 .Xr piwakawaka 8 ,
-.Xr piwakawaka.cgi 8
+.Xr piwakawaka-passwd 8

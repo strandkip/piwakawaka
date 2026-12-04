@@ -18,9 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: sudo apt-get update && sudo apt-get install -y libssl-dev mandoc dash
+      - run: sudo apt-get update && sudo apt-get install -y libssl-dev libcrypt-dev mandoc dash
       - run: CC=gcc sh tests/run-tests.sh
       - run: CC=clang dash tests/run-tests.sh
       - run: CC=gcc bash --posix tests/run-tests.sh
-      - run: mandoc -T lint -W warning piwakawaka/*.[58] piwakawaka.cgi/*.8
+      - run: mandoc -T lint -W warning piwakawaka/*.[58] autoconfig.cgi/*.8 password.cgi/*.8 piwakawaka-passwd/*.8
       - run: sh tools/check-licence .

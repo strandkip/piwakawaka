@@ -22,7 +22,7 @@ section h2 { margin-top: 1rem; }
 p, li { margin: 0.5rem 0; }
 .muted { color: var(--muted); font-size: 0.95rem; }
 label { display: block; font-weight: 600; margin: 1.25rem 0 0.35rem; }
-input[type=email], input[type=text] {
+input[type=email], input[type=text], input[type=password] {
 	width: 100%; padding: 0.7rem 0.8rem; font: inherit; color: inherit;
 	background: var(--box); border: 1px solid var(--line);
 	border-radius: 10px;
