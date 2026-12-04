@@ -225,12 +225,16 @@ is in place:
    `doas acme-client -v mail-autoconfig`.
 3. The new chroot, and the programs:
 
+       doas useradd -c "piwakawaka passwords" -d /var/piwakawaka/password -s /sbin/nologin _piwakawaka_pw
        doas rcctl stop slowcgi_piwakawaka
        doas mkdir -m 0755 /var/piwakawaka/autoconfig
        doas mv /var/piwakawaka/cgi-bin /var/piwakawaka/etc /var/piwakawaka/autoconfig/
        doas usermod -d /var/piwakawaka/autoconfig _piwakawaka
        make && doas make install
        doas rm /var/piwakawaka/autoconfig/cgi-bin/piwakawaka.cgi /usr/local/man/man8/piwakawaka.cgi.8
+
+   `make install` installs the password part too, so it needs that
+   part's user, `_piwakawaka_pw`, which step 11 would otherwise make.
 
 4. In `/etc/httpd.conf`, the domains themselves as aliases, and
    `root "/cgi-bin/autoconfig.cgi"`, as in step 6. Then:
