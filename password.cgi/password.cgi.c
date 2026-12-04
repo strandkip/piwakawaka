@@ -844,6 +844,11 @@ main(void)
 #endif
 	method = getenv("REQUEST_METHOD");
 	head = method != NULL && strcmp(method, "HEAD") == 0;
+	/*
+	 * rpath is needed to the end: rename(2) of the finished request in
+	 * the spool is killed without it, since looking up the paths counts
+	 * as reading them. unveil(2) keeps reads to etc and the socket.
+	 */
 	if (unveil(etcdir, "r") == -1 || unveil(authsock, "rw") == -1 ||
 	    unveil(spooldir, "wc") == -1 ||
 	    pledge("stdio rpath wpath cpath unix", NULL) == -1)
@@ -854,8 +859,6 @@ main(void)
 	snprintf(keypath, sizeof(keypath), "%s/seal.pub", etcdir);
 	if (!seal_readkey(keypath, pk))
 		badconf("cannot read seal.pub");
-	if (pledge("stdio wpath cpath unix", NULL) == -1)
-		respond(500, TEXT, NULL, "Cannot pledge\n");
 
 	if (method == NULL || (!head && strcmp(method, "GET") != 0 &&
 	    strcmp(method, "POST") != 0))
