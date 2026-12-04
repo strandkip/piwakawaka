@@ -36,6 +36,26 @@ The pīwakawaka is the New Zealand fantail, which follows people about
 in the bush, a metre away. It is after the insects they disturb, but it
 looks like it's there to help.
 
+## The autoconfiguration standards, and where to find them
+
+For anyone who came here to see how a standard is implemented. All of
+it is in one C file,
+[`autoconfig.cgi/autoconfig.cgi.c`](autoconfig.cgi/autoconfig.cgi.c),
+and the comment above each function says what it follows.
+
+| Standard | What is served, and where | Code | Expected output |
+|---|---|---|---|
+| PACC, [draft-ietf-mailmaint-pacc-05](https://datatracker.ietf.org/doc/draft-ietf-mailmaint-pacc/05/) | `https://ua-auto-config.DOMAIN/.well-known/user-agent-configuration.json` | `pacc_json()` | [`tests/expected/pacc.json`](tests/expected/pacc.json) |
+| PACC's digest record | `_ua-auto-config.DOMAIN TXT "v=UAAC1; a=sha256; d=..."`, printed by `piwakawaka records` | `pacc_record()` | tested against `openssl dgst` in `tests/run-tests.sh` |
+| Thunderbird autoconfig, [draft-ietf-mailmaint-autoconfig](https://datatracker.ietf.org/doc/draft-ietf-mailmaint-autoconfig/) | `https://autoconfig.DOMAIN/mail/config-v1.1.xml`, and `https://DOMAIN/.well-known/autoconfig/mail/config-v1.1.xml` | `autoconfig_xml()` | [`tests/expected/config-v1.1.xml`](tests/expected/config-v1.1.xml) |
+| Apple configuration profile (`com.apple.mail.managed`), signed with CMS | `https://DOMAIN/profile?address=...` | `mobileconfig()`, `sign_profile()` | [`tests/expected/profile.mobileconfig`](tests/expected/profile.mobileconfig) |
+| [RFC 6186](https://www.rfc-editor.org/rfc/rfc6186) SRV records, with [RFC 8314](https://www.rfc-editor.org/rfc/rfc8314)'s `_submissions` | printed by `piwakawaka records` | `records()` | tested in `tests/run-tests.sh` |
+
+The PACC document is built from the settings alone, byte for byte the
+same on every request, since its digest is in DNS. Both drafts are
+still drafts: when a new revision appears, the code follows it and the
+revision named above changes with it.
+
 ## How it fits together
 
 - `autoconfig.cgi`, in C, answers the requests. slowcgi(8) runs it as
