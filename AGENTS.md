@@ -51,6 +51,16 @@ resort.
   without it, and slowcgi execs SCRIPT_FILENAME inside its own chroot
   (read in httpd's server_fcgi.c and slowcgi.c, December 2026).
 - No JavaScript in any page, and the Content-Security-Policy says so.
+- PACC is an Internet-Draft, not yet through working group last call,
+  let alone IESG review: what piwakawaka serves follows
+  draft-ietf-mailmaint-pacc-05, and its guidance may change (the
+  maintainer, 4 December 2026). The revision is named in
+  piwakawaka.cgi.c and in piwakawaka.cgi(8). When a new one appears,
+  compare it with the one named, change the code and the manual to
+  match, and name the new revision in both. A change to the PACC
+  document changes its digest, so the TXT record in each zone has to
+  be updated too. draft-ietf-mailmaint-autoconfig is a draft as well;
+  treat it the same way.
 - `piwakawaka` runs as root, so nothing in the environment may change
   where it reads or writes; its test options are explicit flags.
 
