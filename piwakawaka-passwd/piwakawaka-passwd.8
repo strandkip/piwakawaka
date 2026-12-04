@@ -1,0 +1,124 @@
+.\" Copyright (c) 2026 Joe Abley
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.\" Where any part of this software is not protected by copyright, the
+.\" author claims no rights in it, and anyone may use, copy, modify and
+.\" distribute it for any purpose without restriction. The disclaimer
+.\" above applies to it too.
+.\"
+.Dd December 4, 2026
+.Dt PIWAKAWAKA-PASSWD 8
+.Os
+.Sh NAME
+.Nm piwakawaka-passwd
+.Nd make the password changes that password.cgi has asked for
+.Sh SYNOPSIS
+.Nm
+.Op Fl g
+.Sh DESCRIPTION
+.Nm
+takes the sealed requests that
+.Xr password.cgi 8
+has left in its spool, and makes the changes in
+.Xr smtpd 8 Ns 's
+passwd table, which
+.Xr dovecot 1
+reads too.
+It must be run as root, and is meant to be run by
+.Xr cron 8
+every minute; it prints nothing unless something is wrong.
+.Pp
+For each request, it removes the file, opens it with the private key,
+and drops it, logging why, if it is not sealed to that key, is more
+than ten minutes old, or the new password breaks the rules that
+.Xr password.cgi 8
+applies.
+It then checks the current password against the passwd table itself
+with
+.Xr crypt_checkpass 3 ,
+so that whoever controlled the CGI could set no one's password without
+knowing it.
+For the requests that pass, it makes new hashes with
+.Xr crypt_newhash 3 ,
+writes the table again under a lock, by way of a new file with the
+same owner and mode renamed over the old, and runs
+.Ic smtpctl update table passwd .
+For each account changed, it runs
+.Ic doveadm kick ,
+so that every session using the old password ends, and mails the
+account, from the
+.Ic mail-from
+setting, to say that its password has changed and, if the settings
+give
+.Ic help ,
+whom to tell if that was not them.
+.Pp
+Logins are compared without regard to case, as dovecot compares them.
+Every other line of the table is left as it was.
+Files in the spool whose names start with a dot are requests still
+being written; those older than ten minutes are removed.
+.Pp
+It logs each change, and each request it drops, through
+.Xr syslog 3 ,
+to the auth facility, naming the address and never a password.
+.Pp
+The option is:
+.Bl -tag -width Ds
+.It Fl g
+Make the key pair that seals requests:
+.Pa /etc/piwakawaka/seal.key ,
+for root alone, and
+.Pa /etc/piwakawaka/seal.pub ,
+which
+.Ic piwakawaka update
+copies to
+.Xr password.cgi 8 .
+It will not replace a key that is already there.
+.El
+.Sh FILES
+.Bl -tag -width Ds -compact
+.It Pa /etc/piwakawaka.conf
+The settings:
+.Ic mail-from ,
+.Ic name
+and
+.Ic help .
+.It Pa /etc/piwakawaka/seal.key
+The private key.
+.It Pa /etc/mail/passwd
+The passwd table.
+.It Pa /var/piwakawaka/password/spool/
+The requests.
+.El
+.Sh EXIT STATUS
+.Ex -std
+It exits 1 if the table could not be written, or smtpd could not be
+told; a request that is refused is not an error.
+.Sh EXAMPLES
+In root's
+.Xr crontab 5 :
+.Bd -literal -offset indent
+* * * * * /usr/local/sbin/piwakawaka-passwd
+.Ed
+.Sh SEE ALSO
+.Xr crypt_checkpass 3 ,
+.Xr piwakawaka.conf 5 ,
+.Xr table 5 ,
+.Xr password.cgi 8 ,
+.Xr piwakawaka 8 ,
+.Xr smtpctl 8 ,
+.Xr smtpd 8
+.Sh AUTHORS
+.An Joe Abley ,
+with an AI model (Claude, by Anthropic).

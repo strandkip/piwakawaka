@@ -8,7 +8,11 @@ types of client the information they need, hopefully packaged so that users
 don't need to know or do much. Notably, the user is in charge of passwords.
 
 - **People** start at `https://DOMAIN/`, the mail domain's own front
-  door: what the service is, how to set up a device, and whom to ask.
+  door: what the service is, how to set up a device, how to change a
+  password, and whom to ask.
+- **Changing a password** is `https://DOMAIN/password`: the address,
+  the password now, and the new one twice. A minute or two later the
+  new one works, and the account gets a mail to say so.
 - **Thunderbird and friends** (Thunderbird, Thunderbird for Android,
   Evolution, KMail, FairEmail and others) fetch
   `https://autoconfig.DOMAIN/mail/config-v1.1.xml` when someone types
@@ -50,10 +54,24 @@ login in `passwd`, `piwakawaka update` picks it up. It still needs its
 three names in DNS, in the certificate and in httpd.conf: the domain
 itself, and autoconfig and ua-auto-config under it.
 
-piwakawaka is meant to grow into the whole web side of a small mail
-service, one part at a time, each with its own user and chroot under
-`/var/piwakawaka`: autoconfig is the first, and changing passwords is
-next ([decision 0003](docs/decisions/0003-the-mail-service-web-side.md)).
+piwakawaka is the whole web side of a small mail service, in parts,
+each with its own user and chroot under `/var/piwakawaka`
+([decision 0003](docs/decisions/0003-the-mail-service-web-side.md)).
+The second part changes passwords:
+
+- `password.cgi`, in C, runs as `_piwakawaka_pw`, chrooted to
+  `/var/piwakawaka/password`. It never sees a password hash. It asks
+  dovecot whether the current password is right, through a socket
+  dovecot puts in the chroot, so dovecot's delays and penalties for
+  wrong passwords apply. If it is, the request is sealed to a key only
+  root can read and left in a spool the CGI can write to but not list.
+- `piwakawaka-passwd`, in C, run by root's cron every minute, opens
+  each request, checks the current password again itself, writes the
+  new hash into `/etc/mail/passwd`, tells smtpd, ends the account's
+  IMAP sessions, and mails the account.
+
+Forgotten passwords are not handled: there is no second way to reach
+most of these people, so the operator resets those by hand.
 
 Every address in a served domain gets the same answer, whether or not
 it has an account, so the pages cannot be used to find out which

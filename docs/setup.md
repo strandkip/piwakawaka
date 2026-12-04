@@ -137,6 +137,75 @@ and open `https://example.org/` on a phone.
 Text pasted into ksh(1), as into a heredoc, loses its tabs, so use
 spaces in anything pasted into a configuration file this way.
 
+## 11. Changing passwords
+
+The password part lets people change their own passwords at
+`https://example.org/password`. It needs its own user, a key pair, a
+listener in dovecot, its own slowcgi instance, a location in httpd and
+a line in root's crontab. Steps 1 to 10 come first.
+
+The user, whose home is the chroot that `make install` made:
+
+    doas useradd -c "piwakawaka passwords" -d /var/piwakawaka/password -s /sbin/nologin _piwakawaka_pw
+    make && doas make install
+
+(`make install` refuses to go on without the user, so on a new host
+make both users before installing.)
+
+The key pair that seals requests. The private half stays in
+`/etc/piwakawaka`, for root alone:
+
+    doas piwakawaka-passwd -g
+
+Add `mail-from` to `/etc/piwakawaka.conf`: the address that the mail
+saying "your password has been changed" comes from. Then:
+
+    doas piwakawaka update
+
+dovecot's auth service needs a second listener, in the chroot. Add it
+inside the `service auth` block that is already in dovecot's
+configuration (on a stock install, `/etc/dovecot/conf.d/10-master.conf`),
+or add the block if there is none:
+
+    service auth {
+      unix_listener /var/piwakawaka/password/run/auth {
+        mode = 0600
+        user = _piwakawaka_pw
+      }
+    }
+
+then:
+
+    doas doveconf -n >/dev/null && doas rcctl reload dovecot
+    ls -l /var/piwakawaka/password/run
+
+The slowcgi instance:
+
+    doas ln -s /etc/rc.d/slowcgi /etc/rc.d/slowcgi_piwakawaka_pw
+    doas rcctl enable slowcgi_piwakawaka_pw
+    doas rcctl set slowcgi_piwakawaka_pw flags -u _piwakawaka_pw -s /var/www/run/piwakawaka-password.sock
+    doas rcctl start slowcgi_piwakawaka_pw
+
+In `/etc/httpd.conf`, the `/password` location from the example, before
+the `/*` one, since httpd takes the first that matches. Then:
+
+    doas httpd -n && doas rcctl reload httpd
+
+Last, in root's crontab (`doas crontab -e`):
+
+    * * * * * /usr/local/sbin/piwakawaka-passwd
+
+It prints nothing unless something is wrong, so cron mails root only
+then. Each change, and each request it turns down, goes to
+`/var/log/authlog`.
+
+To try it, change the password of an account you can read, and watch:
+
+    doas tail -f /var/log/authlog
+
+Within a minute it should say `password changed`, and the account
+should get a mail saying so.
+
 ## Upgrading from the layout before decision 0003
 
 Until decision 0003, the CGI was `piwakawaka.cgi`, chrooted to

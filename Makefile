@@ -19,11 +19,11 @@
 
 #	piwakawaka: see README.md.
 #
-#	make && doas make install	build and install both parts
+#	make && doas make install	build and install every part
 #	make test			run the tests
 #	make lint			check the manual pages
 
-SUBDIR=	piwakawaka autoconfig.cgi
+SUBDIR=	piwakawaka autoconfig.cgi password.cgi piwakawaka-passwd
 
 test:
 	sh ${.CURDIR}/tests/run-tests.sh
@@ -31,6 +31,7 @@ test:
 
 lint:
 	mandoc -T lint -W warning ${.CURDIR}/piwakawaka/*.[58] \
-	    ${.CURDIR}/autoconfig.cgi/*.8
+	    ${.CURDIR}/autoconfig.cgi/*.8 ${.CURDIR}/password.cgi/*.8 \
+	    ${.CURDIR}/piwakawaka-passwd/*.8
 
 .include <bsd.subdir.mk>

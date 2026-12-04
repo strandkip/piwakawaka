@@ -27,6 +27,8 @@
 .Nm
 .Op Fl C Ar chroot
 .Op Fl f Ar file
+.Op Fl K Ar keydir
+.Op Fl P Ar chroot
 .Op Fl t Ar passwd
 .Cm update
 .Nm
@@ -53,6 +55,16 @@ signing Apple profiles; if they do not, it removes any copies.
 The files are readable by root and group
 .Dq _piwakawaka
 alone.
+.Pp
+If
+.Xr password.cgi 8
+is installed, it gives that the same settings and domains, and the
+public key that seals its requests,
+.Pa /etc/piwakawaka/seal.pub ,
+which
+.Ic piwakawaka-passwd -g
+makes.
+Never the private key.
 .Pp
 It then asks
 .Xr autoconfig.cgi 8
@@ -83,6 +95,12 @@ The chroot, instead of
 .It Fl f Ar file
 The settings, instead of
 .Pa /etc/piwakawaka.conf .
+.It Fl K Ar keydir
+Where the public key is, instead of
+.Pa /etc/piwakawaka .
+.It Fl P Ar chroot
+The password chroot, instead of
+.Pa /var/piwakawaka/password .
 .It Fl t Ar passwd
 The passwd table, instead of
 .Pa /etc/mail/passwd .
@@ -98,6 +116,10 @@ logins, from which the mail domains come.
 What
 .Xr autoconfig.cgi 8
 reads.
+.It Pa /var/piwakawaka/password/etc/
+What
+.Xr password.cgi 8
+reads.
 .El
 .Sh EXIT STATUS
 .Ex -std
@@ -105,6 +127,8 @@ reads.
 .Xr piwakawaka.conf 5 ,
 .Xr table 5 ,
 .Xr autoconfig.cgi 8 ,
+.Xr password.cgi 8 ,
+.Xr piwakawaka-passwd 8 ,
 .Xr smtpd 8
 .Sh AUTHORS
 .An Joe Abley ,

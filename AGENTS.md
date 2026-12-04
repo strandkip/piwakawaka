@@ -23,12 +23,20 @@ resort.
   the other pages, the redirects from the old addresses, Thunderbird's
   config-v1.1.xml, the PACC document and its TXT record, the Apple
   profile and its signature.
+- `password.cgi/password.cgi.c`: the password part's CGI, style(9):
+  the form, the checks, dovecot's auth protocol, sealing into the
+  spool.
+- `piwakawaka-passwd/piwakawaka-passwd.c`: root's side of it, run from
+  cron: opens the spool, checks again, rewrites `/etc/mail/passwd`.
+- `common/seal.c`: X25519 and AES-256-GCM sealing, shared by the two.
 - `piwakawaka/piwakawaka.sh`: the root side, POSIX sh: `update` fills
-  the chroot, `records` prints DNS records by asking the CGI.
+  the chroots, `records` prints DNS records by asking the CGI.
 - `piwakawaka.conf`, `httpd.conf`: examples, installed under
   `/usr/local/share/examples/piwakawaka`.
-- `tests/run-tests.sh`: the tests, POSIX sh, TAP. `tests/expected`:
-  replies byte for byte.
+- `tests/run-tests.sh`: the tests, POSIX sh, TAP, and
+  `tests/password.sh`, which it reads, for the password part.
+  `tests/pwtool.c` stands in for dovecot's auth socket and makes and
+  checks hashes. `tests/expected`: replies byte for byte.
 - `docs/setup.md`: installing it on a mail host.
 
 ## Rules learnt so far
@@ -62,6 +70,16 @@ resort.
   without it, and slowcgi execs SCRIPT_FILENAME inside its own chroot
   (read in httpd's server_fcgi.c and slowcgi.c, December 2026).
 - No JavaScript in any page, and the Content-Security-Policy says so.
+- The password part: no hash ever enters a chroot, and the CGI's word
+  is never enough. piwakawaka-passwd checks the current password
+  itself with crypt_checkpass(3), and the new-password rules again,
+  so a compromised CGI can set no one's password. Keep both checks,
+  and keep the rules (12 characters to 72 bytes) the same in both
+  programs. Requests never sit in the spool in plaintext.
+- Off OpenBSD, the tests get bcrypt from libxcrypt (`-lcrypt`, package
+  libcrypt-dev), shimmed into crypt_checkpass and crypt_newhash. The
+  stand-in for dovecot follows its auth protocol as documented; check
+  against a real dovecot before trusting a change to that code.
 - PACC is an Internet-Draft, not yet through working group last call,
   let alone IESG review: what piwakawaka serves follows
   draft-ietf-mailmaint-pacc-05, and its guidance may change (the

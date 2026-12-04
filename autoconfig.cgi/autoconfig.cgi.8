@@ -47,7 +47,7 @@ itself:
 .Bl -tag -width Ds
 .It Pa https:// Ns Ar D Ns Pa /
 The front door: what the service is, a way to set up a phone or
-computer, and, if the settings give
+computer, a way to change a password, and, if the settings give
 .Ic help ,
 where to ask for help or for an address.
 .It Pa https:// Ns Ar D Ns Pa /setup
@@ -94,7 +94,8 @@ prints them.
 .Pa /password
 on
 .Ar D
-belongs to another part of piwakawaka;
+belongs to
+.Xr password.cgi 8 ;
 .Xr httpd 8
 sends it there.
 .Pp
@@ -171,6 +172,7 @@ server "example.org" {
 .Xr httpd.conf 5 ,
 .Xr piwakawaka.conf 5 ,
 .Xr httpd 8 ,
+.Xr password.cgi 8 ,
 .Xr piwakawaka 8 ,
 .Xr slowcgi 8
 .Sh STANDARDS

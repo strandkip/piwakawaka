@@ -148,7 +148,7 @@ static const char STYLE[] =
 "p, li { margin: 0.5rem 0; }\n"
 ".muted { color: var(--muted); font-size: 0.95rem; }\n"
 "label { display: block; font-weight: 600; margin: 1.25rem 0 0.35rem; }\n"
-"input[type=email], input[type=text] {\n"
+"input[type=email], input[type=text], input[type=password] {\n"
 "\twidth: 100%; padding: 0.7rem 0.8rem; font: inherit; color: inherit;\n"
 "\tbackground: var(--box); border: 1px solid var(--line);\n"
 "\tborder-radius: 10px;\n"
@@ -548,6 +548,8 @@ load_config(struct config *c)
 		else if (strcmp(k, "certificate") == 0 ||
 		    strcmp(k, "key") == 0)
 			continue;	/* for piwakawaka(8) */
+		else if (strcmp(k, "mail-from") == 0)
+			continue;	/* for piwakawaka-passwd(8) */
 		else
 			badconf("line %zu: unknown setting: %s", n, k);
 		if (*dst != '\0')
@@ -1151,7 +1153,11 @@ door_page(struct buf *b, const struct config *c, const char *domain)
 	    "<section>\n<h2>Set up your phone or computer</h2>\n"
 	    "<p>Add your e-mail to an iPhone, an Android phone, a Mac, a PC, "
 	    "or\nanything else that does e-mail.</p>\n"
-	    "<a class=\"button\" href=\"/setup\">Set it up</a>\n</section>\n");
+	    "<a class=\"button\" href=\"/setup\">Set it up</a>\n</section>\n"
+	    "<section>\n<h2>Change your password</h2>\n"
+	    "<p>You will need the password you use now.</p>\n"
+	    "<a class=\"button\" href=\"/password\">Change it</a>\n"
+	    "</section>\n");
 	if (c->help[0] != '\0') {
 		buf_puts(&body, "<section>\n<h2>Questions?</h2>\n"
 		    "<p>If something does not work, or you are not sure what "

@@ -22,8 +22,10 @@
 # piwakawaka(8): gives autoconfig.cgi(8), in its chroot, what it needs
 # to know: the settings, the mail domains, which it takes from the
 # logins in smtpd's passwd table, and the certificate and key that sign
-# Apple profiles. Run as root, after changing the settings, after adding
-# a domain, and after the certificate is renewed.
+# Apple profiles. If password.cgi(8) is installed, it gives that the
+# settings, the domains and the public key that seals requests. Run as
+# root, after changing the settings, after adding a domain, and after
+# the certificate is renewed.
 
 set -eu
 umask 027
@@ -33,10 +35,14 @@ passwd=/etc/mail/passwd
 root=/var/piwakawaka/autoconfig
 user=_piwakawaka
 cgi=/cgi-bin/autoconfig.cgi
+pwroot=/var/piwakawaka/password
+pwuser=_piwakawaka_pw
+keydir=/etc/piwakawaka
 
 usage()
 {
-  echo "usage: piwakawaka [-C chroot] [-f file] [-t passwd] update" >&2
+  echo "usage: piwakawaka [-C chroot] [-f file] [-K keydir] [-P chroot]" >&2
+  echo "                  [-t passwd] update" >&2
   echo "       piwakawaka [-C chroot] records [domain ...]" >&2
   exit 64
 }
@@ -59,19 +65,21 @@ setting()
     }' "$conf"
 }
 
-# Installs a file into the chroot's etc, readable by the CGI alone, by
-# way of a temporary name, so that the CGI never reads half a file.
+# Installs a file into a chroot's etc, readable by its CGI alone, by way
+# of a temporary name, so that the CGI never reads half a file.
 put()
 {
   src=$1
   name=$2
-  new="$root/etc/.$name.$$"
+  dir=${3:-$root}
+  group=${4:-$user}
+  new="$dir/etc/.$name.$$"
   cp "$src" "$new"
   if [ "$(id -u)" -eq 0 ]; then
-    chown "root:$user" "$new"
+    chown "root:$group" "$new"
   fi
   chmod 0440 "$new"
-  mv -f "$new" "$root/etc/$name"
+  mv -f "$new" "$dir/etc/$name"
 }
 
 # Runs the CGI in its chroot, as slowcgi(8) would, with the reply in
@@ -128,6 +136,19 @@ update()
     rm -f "$root/etc/signing.crt" "$root/etc/signing.key"
   fi
 
+  # The password part, if it is installed: the same settings and
+  # domains, and the public key, which piwakawaka-passwd -g makes.
+  if [ -d "$pwroot" ]; then
+    [ -r "$keydir/seal.pub" ] ||
+        die "$keydir/seal.pub: none yet; run piwakawaka-passwd -g"
+    [ -n "$(setting mail-from)" ] ||
+        die "$conf: the password part needs mail-from"
+    mkdir -p "$pwroot/etc"
+    put "$conf" piwakawaka.conf "$pwroot" "$pwuser"
+    put "$tmp" domains "$pwroot" "$pwuser"
+    put "$keydir/seal.pub" seal.pub "$pwroot" "$pwuser"
+  fi
+
   # Asks for a profile, which reads everything there is to read, signs
   # if it can, and says what is wrong if anything is.
   if [ "$(id -u)" -eq 0 ]; then
@@ -155,11 +176,19 @@ records()
   done
 }
 
-while getopts C:f:t: opt
+while getopts C:f:K:P:t: opt
 do
   case $opt in
     C)
       root=$OPTARG
+      ;;
+
+    K)
+      keydir=$OPTARG
+      ;;
+
+    P)
+      pwroot=$OPTARG
       ;;
 
     f)

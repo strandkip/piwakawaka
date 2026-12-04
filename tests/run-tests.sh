@@ -448,7 +448,7 @@ fi
 # piwakawaka(8), the root side. As root it would chown to _piwakawaka
 # and run the CGI in its chroot, so those parts are left to OpenBSD.
 if [ "$(id -u)" -ne 0 ]; then
-  P="sh $top/piwakawaka/piwakawaka.sh"
+  P="sh $top/piwakawaka/piwakawaka.sh -P $work/nopw"
   R=$work/root
   mkdir "$R"
   cat >"$work/passwd" <<'EOF'
@@ -492,6 +492,18 @@ EOF
 else
   echo "# skipped: piwakawaka(8), since the tests run as root"
 fi
+
+# The password part, in a file of its own.
+case $(uname) in
+  OpenBSD)
+    CRYPTLIB=
+    ;;
+
+  *)
+    CRYPTLIB=-lcrypt
+    ;;
+esac
+. "$here/password.sh"
 
 echo "1..$tests"
 [ "$failures" -eq 0 ]
