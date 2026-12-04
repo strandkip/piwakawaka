@@ -101,5 +101,5 @@ resort.
 Off OpenBSD, pledge and unveil are no-ops, so test on OpenBSD before a
 release. For memory errors, run the tests with
 `CC="gcc -g -O1 -fsanitize=address,undefined"`. CI runs the tests on
-Ubuntu under sh, dash, bash --posix and oksh (OpenBSD's sh, ported),
+Ubuntu under sh, dash, bash --posix and joksh (OpenBSD's sh, ported),
 with gcc and clang.
