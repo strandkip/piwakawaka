@@ -112,8 +112,9 @@ no long-lived root process (the maintainer, 4 December 2026).
 
 - Each mail domain's own name points at the mail host, DNS only, and
   goes into the `mail-autoconfig` certificate and httpd.conf. On 4
-  December 2026 both domains' names were proxied by Cloudflare; what
-  they serve there has to be looked at before they move.
+  December 2026 both domains' names were proxied by Cloudflare and did
+  nothing but redirect to strandkip.nl, so nothing is lost when they
+  move; the redirect rule has to go at the same time.
 - `tests/expected` changes where the form moves to `/setup`: a change
   people will see, made on purpose.
 - dovecot's configuration gains a listener for the password chroot.
