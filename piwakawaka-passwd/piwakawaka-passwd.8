@@ -63,6 +63,11 @@ setting, to say that its password has changed and, if the settings
 give
 .Ic help ,
 whom to tell if that was not them.
+If the settings give
+.Ic mail-cc ,
+that address gets a copy, and the mail says so in its
+.Ql Cc
+header, unless the account changed is that address itself.
 .Pp
 Logins are compared without regard to case, as dovecot compares them.
 Every other line of the table is left as it was.
@@ -91,6 +96,7 @@ It will not replace a key that is already there.
 .It Pa /etc/piwakawaka.conf
 The settings:
 .Ic mail-from ,
+.Ic mail-cc ,
 .Ic name
 and
 .Ic help .

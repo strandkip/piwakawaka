@@ -121,7 +121,7 @@ static const char	*doveadm = "/usr/local/bin/doveadm";
 static const char	*sendmail = "/usr/sbin/sendmail";
 static time_t		 now;
 
-static char		 mailfrom[256], help[256], name[256];
+static char		 mailfrom[256], mailcc[256], help[256], name[256];
 
 static char	*change_line(const char *, struct request *);
 static void	 drop(struct request *);
@@ -201,7 +201,8 @@ new_ok(const char *pw, const char *cur, const char *addr)
 
 /*
  * The settings this needs from piwakawaka.conf(5): mail-from, which it
- * must have, and help and name, for the mail. The CGIs check the rest.
+ * must have, mail-cc, which it may, and help and name, for the mail.
+ * The CGIs check the rest.
  */
 static void
 load_config(void)
@@ -228,6 +229,8 @@ load_config(void)
 			e[-1] = '\0';
 		if (strcmp(k, "mail-from") == 0)
 			dst = mailfrom;
+		else if (strcmp(k, "mail-cc") == 0)
+			dst = mailcc;
 		else if (strcmp(k, "help") == 0)
 			dst = help;
 		else if (strcmp(k, "name") == 0)
@@ -244,6 +247,9 @@ load_config(void)
 	if (mailfrom[0] == '\0' || strchr(mailfrom, '@') == NULL ||
 	    strpbrk(mailfrom, " <>\"") != NULL)
 		errx(1, "%s: mail-from: expected an address", conf);
+	if (mailcc[0] != '\0' && (strchr(mailcc, '@') == NULL ||
+	    strpbrk(mailcc, " <>\",") != NULL || mailcc[0] == '-'))
+		errx(1, "%s: mail-cc: expected an address", conf);
 	if (name[0] == '\0')
 		strlcpy(name, "the mail service", sizeof(name));
 }
@@ -513,9 +519,11 @@ notify(const struct request *r)
 	char		 date[64], day[32], month[64], when[128];
 	const char	*h;
 	FILE		*f;
-	int		 fd[2], status;
+	int		 fd[2], status, cc;
 	pid_t		 pid;
 
+	/* A copy for the operator, unless it is the operator's own. */
+	cc = mailcc[0] != '\0' && strcasecmp(mailcc, r->addr) != 0;
 	tm = localtime(&now);
 	strftime(date, sizeof(date), "%a, %d %b %Y %H:%M:%S %z", tm);
 	strftime(day, sizeof(day), "%A", tm);
@@ -536,8 +544,12 @@ notify(const struct request *r)
 		close(fd[1]);
 		if (dup2(fd[0], STDIN_FILENO) == -1)
 			_exit(127);
-		execl(sendmail, "sendmail", "-f", mailfrom, "--", r->addr,
-		    (char *)NULL);
+		if (cc)
+			execl(sendmail, "sendmail", "-f", mailfrom, "--",
+			    r->addr, mailcc, (char *)NULL);
+		else
+			execl(sendmail, "sendmail", "-f", mailfrom, "--",
+			    r->addr, (char *)NULL);
 		_exit(127);
 	}
 	close(fd[0]);
@@ -547,8 +559,10 @@ notify(const struct request *r)
 		return;
 	}
 	fprintf(f, "From: %s <%s>\n"
-	    "To: <%s>\n"
-	    "Subject: Your e-mail password has been changed\n"
+	    "To: <%s>\n", name, mailfrom, r->addr);
+	if (cc)
+		fprintf(f, "Cc: <%s>\n", mailcc);
+	fprintf(f, "Subject: Your e-mail password has been changed\n"
 	    "Date: %s\n"
 	    "MIME-Version: 1.0\n"
 	    "Content-Type: text/plain; charset=utf-8\n"
@@ -562,7 +576,7 @@ notify(const struct request *r)
 	    "do.\n"
 	    "\n"
 	    "If you did not change it, someone else knows your password.\n",
-	    name, mailfrom, r->addr, date, r->addr, when);
+	    date, r->addr, when);
 	if (h[0] != '\0')
 		fprintf(f, "Write to %s straight away, and say so.\n", h);
 	fclose(f);

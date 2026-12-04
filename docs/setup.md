@@ -158,7 +158,8 @@ The key pair that seals requests. The private half stays in
     doas piwakawaka-passwd -g
 
 Add `mail-from` to `/etc/piwakawaka.conf`: the address that the mail
-saying "your password has been changed" comes from. Then:
+saying "your password has been changed" comes from. To be copied on
+that mail yourself, add `mail-cc` too, with your address. Then:
 
     doas piwakawaka update
 

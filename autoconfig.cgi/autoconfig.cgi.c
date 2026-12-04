@@ -565,7 +565,8 @@ load_config(struct config *c)
 		else if (strcmp(k, "certificate") == 0 ||
 		    strcmp(k, "key") == 0)
 			continue;	/* for piwakawaka(8) */
-		else if (strcmp(k, "mail-from") == 0)
+		else if (strcmp(k, "mail-from") == 0 ||
+		    strcmp(k, "mail-cc") == 0)
 			continue;	/* for piwakawaka-passwd(8) */
 		else
 			badconf("line %zu: unknown setting: %s", n, k);

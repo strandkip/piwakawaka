@@ -79,6 +79,12 @@ The address that
 .Xr piwakawaka-passwd 8
 sends its mail from, when a password has been changed.
 Required if the password part is installed.
+.It Ic mail-cc Ar address
+An address, such as the operator's own, that gets a copy of that mail,
+named in its
+.Ql Cc
+header, so the account can see that the copy was sent.
+Optional.
 .It Ic certificate Ar file
 .It Ic key Ar file
 A certificate, followed by its chain, and its key, in PEM, to sign Apple
@@ -113,6 +119,7 @@ submission	mail.example.com
 profile-prefix	com.example
 help		mailto:help@example.com
 mail-from	postmaster@example.com
+mail-cc		help@example.com
 certificate	/etc/ssl/mail-autoconfig.fullchain.pem
 key		/etc/ssl/private/mail-autoconfig.key
 .Ed
