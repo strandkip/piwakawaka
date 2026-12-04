@@ -345,8 +345,8 @@ if [ "$(id -u)" -ne 0 ]; then
       cmp -s "$PR/etc/seal.pub" "$PW/keys/seal.pub" &&
       [ "$(cat "$PR/etc/domains")" = "$(printf "example.net\nexample.org")" ]'
   check "update: never the private key, nor any hash" \
-      '! grep -r -f "$PW/keys/seal.key" "$PR" >/dev/null &&
-      ! grep -r "2b" "$PR" >/dev/null'
+      '! grep -r -F -f "$PW/keys/seal.key" "$PR" >/dev/null &&
+      ! grep -r -F "\$2b\$" "$PR" >/dev/null'
   check "update: the password part needs mail-from" \
       '! $U -f "$work/good.conf" -t "$work/passwd" update 2>/dev/null'
   check "update: and a key" \
