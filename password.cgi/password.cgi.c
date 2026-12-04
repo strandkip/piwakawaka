@@ -845,12 +845,13 @@ main(void)
 	method = getenv("REQUEST_METHOD");
 	head = method != NULL && strcmp(method, "HEAD") == 0;
 	/*
-	 * rpath is needed to the end: rename(2) of the finished request in
-	 * the spool is killed without it, since looking up the paths counts
-	 * as reading them. unveil(2) keeps reads to etc and the socket.
+	 * rename(2) of the finished request in the spool counts as reading
+	 * its old name, so it needs rpath, to the end, and "r" on the
+	 * spool. The spool's own mode, 0730, still keeps the CGI from
+	 * listing it.
 	 */
 	if (unveil(etcdir, "r") == -1 || unveil(authsock, "rw") == -1 ||
-	    unveil(spooldir, "wc") == -1 ||
+	    unveil(spooldir, "rwc") == -1 ||
 	    pledge("stdio rpath wpath cpath unix", NULL) == -1)
 		respond(500, TEXT, NULL, "Cannot pledge\n");
 
