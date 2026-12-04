@@ -50,15 +50,15 @@ program:
 
     doas ln -s /etc/rc.d/slowcgi /etc/rc.d/slowcgi_piwakawaka
     doas rcctl enable slowcgi_piwakawaka
-    doas rcctl set slowcgi_piwakawaka flags -u _piwakawaka -s /var/www/run/piwakawaka.sock
+    doas rcctl set slowcgi_piwakawaka flags -u _piwakawaka -s /var/www/run/piwakawaka-autoconfig.sock
     doas rcctl start slowcgi_piwakawaka
     ls -l /var/www/run
 
 Enable it before setting its flags: rcctl(8) sets flags only for a
 service that is enabled, and says so. Without the flags, rc.d takes the
 slowcgi that is already running for other CGI programs, if there is
-one, for this one, and `start` prints nothing. `piwakawaka.sock` must
-be in `/var/www/run`.
+one, for this one, and `start` prints nothing.
+`piwakawaka-autoconfig.sock` must be in `/var/www/run`.
 
 ## 5. The certificate
 
@@ -165,7 +165,10 @@ saying "your password has been changed" comes from. Then:
 dovecot's auth service needs a second listener, in the chroot. Add it
 inside the `service auth` block that is already in dovecot's
 configuration (on a stock install, `/etc/dovecot/conf.d/10-master.conf`),
-or add the block if there is none:
+or add the block if there is none. Check that the file is read at all:
+a `dovecot.conf` without `!include conf.d/*.conf` ignores `conf.d`, and
+then the block goes in `dovecot.conf` itself. `doas doveconf -n` shows
+what dovecot sees.
 
     service auth {
       unix_listener /var/piwakawaka/password/run/auth {
@@ -225,6 +228,7 @@ is in place:
    `doas acme-client -v mail-autoconfig`.
 3. The new chroot, and the programs:
 
+       doas useradd -c "piwakawaka passwords" -d /var/piwakawaka/password -s /sbin/nologin _piwakawaka_pw
        doas rcctl stop slowcgi_piwakawaka
        doas mkdir -m 0755 /var/piwakawaka/autoconfig
        doas mv /var/piwakawaka/cgi-bin /var/piwakawaka/etc /var/piwakawaka/autoconfig/
@@ -232,12 +236,24 @@ is in place:
        make && doas make install
        doas rm /var/piwakawaka/autoconfig/cgi-bin/piwakawaka.cgi /usr/local/man/man8/piwakawaka.cgi.8
 
-4. In `/etc/httpd.conf`, the domains themselves as aliases, and
-   `root "/cgi-bin/autoconfig.cgi"`, as in step 6. Then:
+   `make install` installs the password part too, so it needs that
+   part's user, `_piwakawaka_pw`, which step 11 would otherwise make.
+   And once the password chroot exists, `piwakawaka update` wants that
+   part's key and `mail-from` as well, so make the key now, and add
+   `mail-from` to `/etc/piwakawaka.conf`, as in step 11:
 
+       doas piwakawaka-passwd -g
+
+4. In `/etc/httpd.conf`, the domains themselves as aliases,
+   `root "/cgi-bin/autoconfig.cgi"`, and
+   `fastcgi socket "/run/piwakawaka-autoconfig.sock"`, as in step 6,
+   since the socket is renamed to match the password part's. Then:
+
+       doas rcctl set slowcgi_piwakawaka flags -u _piwakawaka -s /var/www/run/piwakawaka-autoconfig.sock
        doas httpd -n && doas rcctl reload httpd
        doas rcctl start slowcgi_piwakawaka
        doas piwakawaka update
+       doas rm /var/www/run/piwakawaka.sock
 
 5. Try it, as in step 10, and check that
    `https://autoconfig.example.org/` sends a browser to
