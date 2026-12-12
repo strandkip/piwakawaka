@@ -643,7 +643,17 @@ check_auth(const char *addr, const char *pw, const char *rip)
 	memcpy(plain + 1, addr, alen);
 	plain[1 + alen] = '\0';
 	memcpy(plain + 2 + alen, pw, plen);
-	EVP_EncodeBlock((unsigned char *)resp, plain, (int)(alen + plen + 2));
+	/*
+	 * EVP_EncodeBlock ends the encoding with a NUL; this does not rely
+	 * on it. 1024 bytes encode to 1368, so the buffer has room.
+	 */
+	n = EVP_EncodeBlock((unsigned char *)resp, plain,
+	    (int)(alen + plen + 2));
+	if (n < 0 || (size_t)n >= sizeof(resp)) {
+		explicit_bzero(plain, sizeof(plain));
+		return -1;
+	}
+	resp[n] = '\0';
 	explicit_bzero(plain, sizeof(plain));
 
 	memset(&sun, 0, sizeof(sun));
