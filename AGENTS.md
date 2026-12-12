@@ -107,3 +107,10 @@ release. For memory errors, run the tests with
 `CC="gcc -g -O1 -fsanitize=address,undefined"`. CI runs the tests on
 Ubuntu under sh, dash, bash --posix and joksh (OpenBSD's sh, ported),
 with gcc and clang.
+
+## Review
+
+`.github/workflows/review.yml` has Lumo review each pull request once,
+when it is opened or marked ready, as strandkip/conventions decision
+0011 describes. Check each finding against the code and answer it by
+number before changing anything; add the label `review` to ask again.
