@@ -31,12 +31,17 @@
  *                                 socket; USERS is "address TAB
  *                                 password" lines, LOG gets each AUTH
  *                                 line without its resp=
+ *   pwtool lock DIR CMD [ARG ...] runs CMD with DIR locked, as a
+ *                                 run of piwakawaka-passwd locks it
  */
 
 #include <sys/types.h>
+#include <sys/file.h>
 #include <sys/socket.h>
+#include <sys/wait.h>
 #include <sys/un.h>
 
+#include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -149,6 +154,25 @@ main(int argc, char *argv[])
 	size_t			 n, outlen;
 	int			 s, c;
 
+	if (argc >= 4 && strcmp(argv[1], "lock") == 0) {
+		pid_t	pid;
+		int	fd, st;
+
+		if ((fd = open(argv[2], O_RDONLY | O_DIRECTORY)) == -1 ||
+		    flock(fd, LOCK_EX) == -1)
+			return 1;
+		switch (pid = fork()) {
+		case -1:
+			return 1;
+		case 0:
+			close(fd);	/* the lock stays, with this process */
+			execv(argv[3], argv + 3);
+			_exit(127);
+		}
+		if (waitpid(pid, &st, 0) == -1 || !WIFEXITED(st))
+			return 1;
+		return WEXITSTATUS(st);
+	}
 	if (argc == 3 && strcmp(argv[1], "hash") == 0) {
 #ifdef __OpenBSD__
 		char	h[128];
