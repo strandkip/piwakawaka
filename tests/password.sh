@@ -324,8 +324,9 @@ check "helper: the new-password rules are checked again" \
     'H && cmp -s "$PW/passwd" "$PW/before" && [ "$(spooled)" -eq 0 ]'
 seal $((now - 601)) ann@example.net 'old password ann' 'a new one for ann' a3
 check "helper: a request over ten minutes old is dropped, and root told" \
-    '! H && grep -x ".*ann@example.net: a request too old to carry out was dropped" "$PW/err" >/dev/null &&
+    '! H && grep -x ".*ann@example.net: a request too old to carry out was dropped, and the account told" "$PW/err" >/dev/null &&
     cmp -s "$PW/passwd" "$PW/before" && [ "$(spooled)" -eq 0 ]'
+rm -f "$PW/mail"
 seal "$now" 'ann@example.net:x' 'old password ann' 'a new one for ann' a4
 seal "$now" nobody@example.net 'old password ann' 'a new one for ann' a5
 printf 'not sealed at all' >"$PW/spool/a6"
@@ -359,6 +360,13 @@ H -P "$PW/no-passwd"
 check "helper: one still failing after ten minutes is dropped, and root told" \
     '! H -P "$PW/no-passwd" -t $((now + 601)) && [ ! -e "$PW/spool/a9" ] &&
     grep "ann@example.net: a request too old to carry out was dropped" "$PW/err" >/dev/null'
+check "helper: and the account is told that nothing changed" \
+    'grep -x "ARGS -f postmaster@example.org -- ann@example.net" "$PW/mail" >/dev/null &&
+    grep -x "Subject: Your e-mail password has not been changed" "$PW/mail" >/dev/null &&
+    grep -x "the old password still works." "$PW/mail" >/dev/null &&
+    grep -x "If it still does not work, write to help@example.org." "$PW/mail" >/dev/null &&
+    ! grep "a new one for ann" "$PW/mail" >/dev/null'
+rm -f "$PW/mail"
 check "helper: and is not carried out once the table is back" \
     'H && cmp -s "$PW/passwd" "$PW/before" && [ ! -e "$PW/mail" ]'
 cat >"$PW/bin/smtpctl-fail" <<EOS

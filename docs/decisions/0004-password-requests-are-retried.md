@@ -26,14 +26,17 @@ until something else happened to update the table.
   directory, and a run that finds it held leaves the requests to the
   run that holds it, or to the next minute's.
 - A request dropped as too old is reported on standard error, so that
-  cron mails root, and the run exits 1.
+  cron mails root, and the run exits 1. The account is mailed too, with
+  a copy to `mail-cc`: the change was not made, the old password still
+  works, try again later, and whom to write to if it still fails.
 - A failure to run `smtpctl update table passwd` is remembered in the
   spool, as `.update-table`, and each run tries the update again until
   it works.
-- The person is not mailed when a change could not be made. The
-  current password has not been checked by then, so anyone could have
-  such a mail sent to any address; and the operator, mailed by cron,
-  can tell the person.
+- That mail goes before the current password has been checked, so
+  anyone who can reach the form while the host is in trouble could have
+  one sent to an account. It says only that nothing changed, and the
+  maintainer chose it over silence (12 December 2026): someone told a
+  change will work in a minute or two should not be left waiting.
 
 ## Consequences
 

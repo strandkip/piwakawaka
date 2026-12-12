@@ -135,7 +135,7 @@ static char	*change_line(const char *, struct request *);
 static void	 drop(struct request *);
 static int	 keygen(void);
 static void	 load_config(void);
-static void	 notify(const struct request *);
+static void	 notify(const struct request *, int);
 static int	 new_ok(const char *, const char *, const char *);
 static int	 read_request(int, const char *, const unsigned char *,
 		    struct request *);
@@ -370,13 +370,17 @@ read_request(int dfd, const char *file, const unsigned char *sk,
 	}
 	/*
 	 * The person was told it would work in a minute or two, so one
-	 * that waited this long, run after run, is worth root's mail.
+	 * that waited this long, run after run, is worth root's mail,
+	 * and the account's: it was never carried out. The current
+	 * password has not been checked, but the mail says only that
+	 * nothing changed.
 	 */
 	if (t < now - MAXAGE) {
 		syslog(LOG_ERR, "%s: too old, dropped; nothing changed",
 		    r->addr);
-		warnx("%s: a request too old to carry out was dropped",
-		    r->addr);
+		warnx("%s: a request too old to carry out was dropped, and "
+		    "the account told", r->addr);
+		notify(r, 0);
 		lost = 1;
 		goto done;
 	}
@@ -534,9 +538,13 @@ run(const char *path, char *const argv[])
 	return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
-/* The mail to the account, so that a change no one asked for is seen. */
+/*
+ * The mail to the account: that its password has changed, so that a
+ * change no one asked for is seen, or, if done is 0, that a change
+ * asked for could not be made, so that no one waits for it.
+ */
 static void
-notify(const struct request *r)
+notify(const struct request *r, int done)
 {
 	struct tm	*tm;
 	char		 date[64], day[32], month[64], when[128];
@@ -585,13 +593,25 @@ notify(const struct request *r)
 	    "To: <%s>\n", name, mailfrom, r->addr);
 	if (cc)
 		fprintf(f, "Cc: <%s>\n", mailcc);
-	fprintf(f, "Subject: Your e-mail password has been changed\n"
+	fprintf(f, "Subject: Your e-mail password has %sbeen changed\n"
 	    "Date: %s\n"
 	    "MIME-Version: 1.0\n"
 	    "Content-Type: text/plain; charset=utf-8\n"
 	    "Content-Transfer-Encoding: 8bit\n"
-	    "\n"
-	    "The password for %s was changed\n"
+	    "\n", done ? "" : "not ", date);
+	if (!done) {
+		fprintf(f,
+		    "Someone asked to change the password for %s,\n"
+		    "but the mail service could not do it. Nothing has changed:\n"
+		    "the old password still works.\n"
+		    "\n"
+		    "If it was you, please try again later.\n", r->addr);
+		if (h[0] != '\0')
+			fprintf(f, "If it still does not work, write to %s.\n",
+			    h);
+		goto sent;
+	}
+	fprintf(f, "The password for %s was changed\n"
 	    "on %s.\n"
 	    "\n"
 	    "If you changed it, there is nothing more to do. Your phones and\n"
@@ -599,9 +619,10 @@ notify(const struct request *r)
 	    "do.\n"
 	    "\n"
 	    "If you did not change it, someone else knows your password.\n",
-	    date, r->addr, when);
+	    r->addr, when);
 	if (h[0] != '\0')
 		fprintf(f, "Write to %s straight away, and say so.\n", h);
+sent:
 	fclose(f);
 	if (waitpid(pid, &status, 0) == -1 || !WIFEXITED(status) ||
 	    WEXITSTATUS(status) != 0)
@@ -795,7 +816,7 @@ main(int argc, char *argv[])
 		syslog(LOG_INFO, "%s: password changed", rq[i].addr);
 		kick[2] = rq[i].addr;
 		run(doveadm, kick);	/* nobody logged in is not an error */
-		notify(&rq[i]);
+		notify(&rq[i], 1);
 	}
 	return status;
 }

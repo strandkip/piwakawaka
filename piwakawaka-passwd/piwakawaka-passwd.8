@@ -75,10 +75,12 @@ Logins are compared without regard to case, as dovecot compares them.
 Every other line of the table is left as it was.
 A request stays in the spool until it has been dealt with.
 If the table cannot be written, it is left there, and each run tries
-it again until it is ten minutes old; a request dropped then is
-reported on standard error, so that
+it again until it is ten minutes old.
+A request dropped then is reported on standard error, so that
 .Xr cron 8
-mails root.
+mails root, and the account is mailed, with a copy to
+.Ic mail-cc ,
+to say that nothing changed and the old password still works.
 If
 .Ic smtpctl update table passwd
 fails, the spool gets a file named
