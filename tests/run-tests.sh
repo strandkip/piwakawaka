@@ -372,6 +372,8 @@ check "no password in the profile" '! awk "/Password<\/key>/ { getline; if (/<st
 # DNS records, for piwakawaka records, on autoconfig.D alone.
 req example.org /records
 check "no records on the domain itself" '[ "$(code)" = 404 ]'
+req ua-auto-config.example.org /records
+check "no records on ua-auto-config.D" '[ "$(code)" = 404 ]'
 req autoconfig.example.org /records
 digest=$(openssl dgst -sha256 -binary "$exp/pacc.json" | openssl base64)
 tab=$(printf '\t')
