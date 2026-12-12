@@ -213,6 +213,9 @@ mkdoor()
 check "door.html: a plain page is fine" 'mkdoor "T {{name}}" "" "<p>{{domain}}</p>"'
 check "door.html: an unknown placeholder is refused" \
     '! mkdoor T "" "<p>{{domian}}</p>"'
+check "door.html: the reason goes to standard error" \
+    '[ "$(awk -f "$top/autoconfig.cgi/mkdoor.awk" "$work/door.html" 2>&1 >/dev/null |
+    grep -c "door.html:3: .*domian")" -eq 1 ]'
 check "door.html: an unmatched brace pair is refused" \
     '! mkdoor T "" "<p>{{domain}</p>"'
 check "door.html: the second line must be empty" '! mkdoor T "<p>x</p>"'
@@ -366,7 +369,9 @@ check "another address, other UUIDs" '[ "$(printf "%s\n%s\n" "$u1" "$u3" |
 check "no password in the profile" '! awk "/Password<\/key>/ { getline; if (/<string>/) f = 1 }
     END { exit !f }" "$work/b"'
 
-# DNS records.
+# DNS records, for piwakawaka records, on autoconfig.D alone.
+req example.org /records
+check "no records on the domain itself" '[ "$(code)" = 404 ]'
 req autoconfig.example.org /records
 digest=$(openssl dgst -sha256 -binary "$exp/pacc.json" | openssl base64)
 tab=$(printf '\t')

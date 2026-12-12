@@ -78,9 +78,13 @@ someone types an address.
 .Pa /setup
 and
 .Pa /profile
-on this name, where the pages for people were before, redirect to the
-same path and query on
-.Ar D .
+on this name, where the pages for people were before, redirect to
+.Ar D ,
+with the query:
+.Pa /
+to
+.Pa /setup ,
+the others to the same path.
 .It Pa https://ua-auto-config. Ns Ar D Ns Pa /.well-known/user-agent-configuration.json
 The same settings in the newer PACC format.
 .It Pa https://autoconfig. Ns Ar D Ns Pa /records

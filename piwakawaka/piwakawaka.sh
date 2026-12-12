@@ -73,7 +73,9 @@ put()
   name=$2
   dir=${3:-$root}
   group=${4:-$user}
-  new="$dir/etc/.$name.$$"
+  # A name no one could have made beforehand, so cp writes no file but
+  # its own.
+  new=$(mktemp "$dir/etc/.$name.XXXXXXXXXX") || die "cannot write in $dir/etc"
   cp "$src" "$new"
   if [ "$(id -u)" -eq 0 ]; then
     chown "root:$group" "$new"
@@ -112,8 +114,10 @@ update()
   fi
 
   # The domain of every login, in lower case, once each.
-  tmp=$(mktemp "${TMPDIR:-/tmp}/piwakawaka.XXXXXXXXXX")
-  reply=$(mktemp "${TMPDIR:-/tmp}/piwakawaka.XXXXXXXXXX")
+  # /tmp, not $TMPDIR: nothing in the environment chooses where root
+  # writes.
+  tmp=$(mktemp /tmp/piwakawaka.XXXXXXXXXX)
+  reply=$(mktemp /tmp/piwakawaka.XXXXXXXXXX)
   trap 'rm -f "$tmp" "$reply"' EXIT
   awk -F: '
     /^[ \t]*(#|$)/ {
@@ -166,7 +170,7 @@ records()
   if [ $# -eq 0 ]; then
     set -- $(cat "$root/etc/domains")
   fi
-  reply=$(mktemp "${TMPDIR:-/tmp}/piwakawaka.XXXXXXXXXX")
+  reply=$(mktemp /tmp/piwakawaka.XXXXXXXXXX)
   trap 'rm -f "$reply"' EXIT
   for d in "$@"
   do

@@ -650,7 +650,11 @@ main(int argc, char *argv[])
 		return keygen();
 
 	tzset();
+#ifdef PIWAKAWAKA_TESTING
+	openlog("piwakawaka-passwd", LOG_PID | LOG_PERROR, LOG_AUTH);
+#else
 	openlog("piwakawaka-passwd", LOG_PID, LOG_AUTH);
+#endif
 	snprintf(path, sizeof(path), "%s/seal.key", keydir);
 	if (unveil(conf, "r") == -1 || unveil(path, "r") == -1 ||
 	    unveil(spooldir, "rwc") == -1 || unveil(passwd, "rwc") == -1 ||
@@ -709,7 +713,12 @@ main(int argc, char *argv[])
 
 	changed = rewrite(rq, n);
 	for (i = 0; i < n; i++) {
-		if (!rq[i].matched)
+		/* A request is claimed when read, so a failure here loses it. */
+		if (changed == -1)
+			syslog(LOG_ERR, "%s: nothing changed, since %s could "
+			    "not be rewritten; the request is lost", rq[i].addr,
+			    passwd);
+		else if (!rq[i].matched)
 			syslog(LOG_NOTICE, "%s: no such login, nothing changed",
 			    rq[i].addr);
 		drop(&rq[i]);

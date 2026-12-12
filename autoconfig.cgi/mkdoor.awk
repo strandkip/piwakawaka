@@ -32,7 +32,8 @@
 
 function fail(msg)
 {
-	printf "%s:%d: %s\n", FILENAME, FNR, msg >"/dev/stderr"
+	# POSIX awk names no file for standard error; a pipe to cat does.
+	printf "%s:%d: %s\n", FILENAME, FNR, msg | "cat 1>&2"
 	failed = 1
 	exit 1
 }

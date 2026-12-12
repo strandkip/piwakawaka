@@ -277,7 +277,7 @@ H()
 {
   "$PW/helper" -C "$PW/piwakawaka.conf" -K "$PW/keys" -P "$PW/passwd" \
       -S "$PW/spool" -c "$PW/bin/smtpctl" -d "$PW/bin/doveadm" \
-      -m "$PW/bin/sendmail" "$@"
+      -m "$PW/bin/sendmail" "$@" 2>"$PW/err"
 }
 hash_of()
 {
@@ -334,6 +334,12 @@ check "helper: odd addresses, no such login and rubbish change nothing" \
 printf 'x' | "$PW/pwtool" seal "$PW/otherkeys/seal.pub" >"$PW/spool/a7"
 check "helper: another key's request is dropped" \
     'H && [ ! -e "$PW/spool/a7" ]'
+seal "$now" ann@example.net 'old password ann' 'a new one for ann' a8
+H -P "$PW/no-passwd"
+st=$?
+check "helper: a table it cannot rewrite is a failure, and logged as one" \
+    '[ "$st" -ne 0 ] && grep "ann@example.net: nothing changed, since .* could not be rewritten" "$PW/err" >/dev/null &&
+    ! grep "no such login" "$PW/err" >/dev/null && cmp -s "$PW/passwd" "$PW/before"'
 printf 'half' >"$PW/spool/.half"
 check "helper: half-written files are left until they are old" \
     'H && [ -e "$PW/spool/.half" ] && H -t $((now + 4000)) &&
