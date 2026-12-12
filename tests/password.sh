@@ -323,8 +323,10 @@ seal "$now" ann@example.net 'old password ann' 'old password ann' a2
 check "helper: the new-password rules are checked again" \
     'H && cmp -s "$PW/passwd" "$PW/before" && [ "$(spooled)" -eq 0 ]'
 seal $((now - 601)) ann@example.net 'old password ann' 'a new one for ann' a3
-check "helper: a request over ten minutes old is dropped" \
-    'H && cmp -s "$PW/passwd" "$PW/before" && [ "$(spooled)" -eq 0 ]'
+check "helper: a request over ten minutes old is dropped, and root told" \
+    '! H && grep -x ".*ann@example.net: a request too old to carry out was dropped, and the account told" "$PW/err" >/dev/null &&
+    cmp -s "$PW/passwd" "$PW/before" && [ "$(spooled)" -eq 0 ]'
+rm -f "$PW/mail"
 seal "$now" 'ann@example.net:x' 'old password ann' 'a new one for ann' a4
 seal "$now" nobody@example.net 'old password ann' 'a new one for ann' a5
 printf 'not sealed at all' >"$PW/spool/a6"
@@ -338,8 +340,72 @@ seal "$now" ann@example.net 'old password ann' 'a new one for ann' a8
 H -P "$PW/no-passwd"
 st=$?
 check "helper: a table it cannot rewrite is a failure, and logged as one" \
-    '[ "$st" -ne 0 ] && grep "ann@example.net: nothing changed, since .* could not be rewritten" "$PW/err" >/dev/null &&
+    '[ "$st" -ne 0 ] && grep "ann@example.net: nothing changed yet, since .* could not be rewritten; it will be tried again" "$PW/err" >/dev/null &&
     ! grep "no such login" "$PW/err" >/dev/null && cmp -s "$PW/passwd" "$PW/before"'
+check "helper: and the request stays in the spool for the next run" \
+    '[ -e "$PW/spool/a8" ] && [ ! -e "$PW/mail" ]'
+check "helper: a run that finds the spool locked leaves it alone" \
+    '"$PW/pwtool" lock "$PW/spool" "$PW/helper" -C "$PW/piwakawaka.conf" \
+    -K "$PW/keys" -P "$PW/passwd" -S "$PW/spool" -c "$PW/bin/smtpctl" \
+    -d "$PW/bin/doveadm" -m "$PW/bin/sendmail" 2>"$PW/err" &&
+    [ -e "$PW/spool/a8" ] && cmp -s "$PW/passwd" "$PW/before"'
+check "helper: the next run carries it out" \
+    'H && [ ! -e "$PW/spool/a8" ] &&
+    "$PW/pwtool" check "a new one for ann" "$(hash_of ann@example.net)" &&
+    grep -x "To: <ann@example.net>" "$PW/mail" >/dev/null'
+cp "$PW/before" "$PW/passwd"
+rm -f "$PW/smtpctl.log" "$PW/doveadm.log" "$PW/mail"
+seal "$now" ann@example.net 'old password ann' 'a new one for ann' a11
+H -R
+st=$?
+check "helper: a table not put in place, after the hash, claims no change" \
+    '[ "$st" -ne 0 ] && [ -e "$PW/spool/a11" ] && cmp -s "$PW/passwd" "$PW/before" &&
+    [ ! -e "$PW/mail" ] && [ ! -e "$PW/doveadm.log" ] &&
+    [ ! -e "$PW/smtpctl.log" ] && ! grep "password changed" "$PW/err" >/dev/null &&
+    [ ! -e "$PW/passwd.piwakawaka" ]'
+check "helper: and the next run carries it out" \
+    'H && [ ! -e "$PW/spool/a11" ] &&
+    "$PW/pwtool" check "a new one for ann" "$(hash_of ann@example.net)"'
+cp "$PW/before" "$PW/passwd"
+rm -f "$PW/smtpctl.log" "$PW/doveadm.log" "$PW/mail"
+seal "$now" ann@example.net 'old password ann' 'a new one for ann' a9
+H -P "$PW/no-passwd"
+check "helper: one still failing after ten minutes is dropped, and root told" \
+    '! H -P "$PW/no-passwd" -t $((now + 601)) && [ ! -e "$PW/spool/a9" ] &&
+    grep "ann@example.net: a request too old to carry out was dropped" "$PW/err" >/dev/null'
+check "helper: and the account is told that nothing changed" \
+    'grep -x "ARGS -f postmaster@example.org -- ann@example.net" "$PW/mail" >/dev/null &&
+    grep -x "Subject: Your e-mail password has not been changed" "$PW/mail" >/dev/null &&
+    grep -x "the old password still works." "$PW/mail" >/dev/null &&
+    grep -x "If it still does not work, write to help@example.org." "$PW/mail" >/dev/null &&
+    ! grep "a new one for ann" "$PW/mail" >/dev/null'
+rm -f "$PW/mail"
+check "helper: and is not carried out once the table is back" \
+    'H && cmp -s "$PW/passwd" "$PW/before" && [ ! -e "$PW/mail" ]'
+cat >"$PW/bin/smtpctl-fail" <<EOS
+#!/bin/sh
+echo "\$*" >>"$PW/smtpctl.log"
+exit 1
+EOS
+chmod +x "$PW/bin/smtpctl-fail"
+seal "$now" ann@example.net 'old password ann' 'a new one for ann' a10
+H -c "$PW/bin/smtpctl-fail"
+st=$?
+check "helper: smtpd not told is a failure, remembered" \
+    '[ "$st" -ne 0 ] && [ -e "$PW/spool/.update-table" ] &&
+    [ ! -e "$PW/spool/a10" ] &&
+    "$PW/pwtool" check "a new one for ann" "$(hash_of ann@example.net)" &&
+    grep -x "To: <ann@example.net>" "$PW/mail" >/dev/null'
+check "helper: and kept while it still fails, even when old" \
+    '! H -c "$PW/bin/smtpctl-fail" -t $((now + 4000)) &&
+    [ -e "$PW/spool/.update-table" ] && [ "$(wc -l <"$PW/smtpctl.log")" -eq 2 ]'
+check "helper: the next run tells smtpd, with nothing else to do" \
+    'H && [ ! -e "$PW/spool/.update-table" ] &&
+    [ "$(wc -l <"$PW/smtpctl.log")" -eq 3 ] &&
+    [ "$(grep -c "^ARGS" "$PW/mail")" -eq 1 ]'
+check "helper: and then stops" 'H && [ "$(wc -l <"$PW/smtpctl.log")" -eq 3 ]'
+cp "$PW/before" "$PW/passwd"
+rm -f "$PW/smtpctl.log" "$PW/doveadm.log" "$PW/mail"
 printf 'half' >"$PW/spool/.half"
 check "helper: half-written files are left until they are old" \
     'H && [ -e "$PW/spool/.half" ] && H -t $((now + 4000)) &&

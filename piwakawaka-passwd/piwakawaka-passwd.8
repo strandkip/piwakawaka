@@ -39,9 +39,11 @@ It must be run as root, and is meant to be run by
 .Xr cron 8
 every minute; it prints nothing unless something is wrong.
 .Pp
-For each request, it removes the file, opens it with the private key,
-and drops it, logging why, if it is not sealed to that key, is more
-than ten minutes old, or the new password breaks the rules that
+Each run takes an exclusive lock on the spool directory, and leaves
+the requests alone if another run holds it.
+For each request, it opens the file with the private key, and drops
+it, logging why, if it is not sealed to that key, is more than ten
+minutes old, or the new password breaks the rules that
 .Xr password.cgi 8
 applies.
 It then checks the current password against the passwd table itself
@@ -71,8 +73,21 @@ header, unless the account changed is that address itself.
 .Pp
 Logins are compared without regard to case, as dovecot compares them.
 Every other line of the table is left as it was.
-Files in the spool whose names start with a dot are requests still
-being written; those older than ten minutes are removed.
+A request stays in the spool until it has been dealt with.
+If the table cannot be written, it is left there, and each run tries
+it again until it is ten minutes old.
+A request dropped then is reported on standard error, so that
+.Xr cron 8
+mails root, and the account is mailed, with a copy to
+.Ic mail-cc ,
+to say that nothing changed and the old password still works.
+If
+.Ic smtpctl update table passwd
+fails, the spool gets a file named
+.Pa .update-table ,
+and each run tries the update again until it works.
+Other files in the spool whose names start with a dot are requests
+still being written; those older than ten minutes are removed.
 .Pp
 It logs each change, and each request it drops, through
 .Xr syslog 3 ,
@@ -109,8 +124,9 @@ The requests.
 .El
 .Sh EXIT STATUS
 .Ex -std
-It exits 1 if the table could not be written, or smtpd could not be
-told; a request that is refused is not an error.
+It exits 1 if the table could not be written, smtpd could not be
+told, or a request was dropped as too old; a request that is refused
+is not an error.
 .Sh EXAMPLES
 In root's
 .Xr crontab 5 :

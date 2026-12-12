@@ -31,6 +31,11 @@
  * set no one's password without knowing it. It then writes the table
  * again, whole and under a lock, tells smtpd, ends the account's IMAP
  * sessions, and mails the account to say what happened.
+ *
+ * A request stays in the spool until it has been dealt with, so that
+ * one this could not carry out, because the table could not be written,
+ * is tried again by the next run, until it is too old. A lock on the
+ * spool keeps two runs from taking the same one.
  */
 
 #include <sys/types.h>
@@ -102,6 +107,7 @@ crypt_newhash(const char *pass, const char *pref, char *hash, size_t len)
 #define MINCHARS	12
 #define MAXBYTES	72
 #define HASHLEN		128
+#define STALE		".update-table"	/* smtpd not yet told */
 
 struct request {
 	char	 file[40];
@@ -110,6 +116,7 @@ struct request {
 	char	*new;
 	int	 matched;
 	int	 done;
+	int	 retry;
 };
 
 static const char	*conf = "/etc/piwakawaka.conf";
@@ -120,6 +127,8 @@ static const char	*smtpctl = "/usr/sbin/smtpctl";
 static const char	*doveadm = "/usr/local/bin/doveadm";
 static const char	*sendmail = "/usr/sbin/sendmail";
 static time_t		 now;
+static int		 lost;	/* requests dropped as too old */
+static int		 failrename;	/* testing: the rename fails */
 
 static char		 mailfrom[256], mailcc[256], help[256], name[256];
 
@@ -127,7 +136,7 @@ static char	*change_line(const char *, struct request *);
 static void	 drop(struct request *);
 static int	 keygen(void);
 static void	 load_config(void);
-static void	 notify(const struct request *);
+static void	 notify(const struct request *, int);
 static int	 new_ok(const char *, const char *, const char *);
 static int	 read_request(int, const char *, const unsigned char *,
 		    struct request *);
@@ -301,8 +310,9 @@ drop(struct request *r)
 }
 
 /*
- * One spool file: claimed by removing it, so that two runs never take
- * the same one, then opened and checked. Returns 1 with *r filled in.
+ * One spool file, opened and checked. Returns 1 with *r filled in, and
+ * leaves the file for main() to remove once the request has been dealt
+ * with; anything else is removed here.
  */
 static int
 read_request(int dfd, const char *file, const unsigned char *sk,
@@ -319,10 +329,8 @@ read_request(int dfd, const char *file, const unsigned char *sk,
 	memset(r, 0, sizeof(*r));
 	strlcpy(r->file, file, sizeof(r->file));
 	if ((fd = openat(dfd, file, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)) ==
-	    -1)
-		return 0;
-	if (unlinkat(dfd, file, 0) == -1) {
-		close(fd);
+	    -1) {
+		unlinkat(dfd, file, 0);	/* a link, say */
 		return 0;
 	}
 	if (fstat(fd, &st) == -1 || !S_ISREG(st.st_mode) ||
@@ -350,15 +358,31 @@ read_request(int dfd, const char *file, const unsigned char *sk,
 		syslog(LOG_WARNING, "%s: not a request", file);
 		goto done;
 	}
-	t = strtoll(f[1], &p, 10);
-	if (*f[1] == '\0' || *p != '\0' || t < now - MAXAGE || t > now + 60) {
-		syslog(LOG_NOTICE, "%s: too old, dropped", file);
-		goto done;
-	}
 	if (strlcpy(r->addr, f[2], sizeof(r->addr)) >= sizeof(r->addr) ||
 	    strchr(r->addr, '@') == NULL ||
 	    strpbrk(r->addr, ": \t\r\n<>\"\\") != NULL) {
 		syslog(LOG_WARNING, "%s: not an address", file);
+		goto done;
+	}
+	t = strtoll(f[1], &p, 10);
+	if (*f[1] == '\0' || *p != '\0' || t > now + 60) {
+		syslog(LOG_WARNING, "%s: not a request", file);
+		goto done;
+	}
+	/*
+	 * The person was told it would work in a minute or two, so one
+	 * that waited this long, run after run, is worth root's mail,
+	 * and the account's: it was never carried out. The current
+	 * password has not been checked, but the mail says only that
+	 * nothing changed.
+	 */
+	if (t < now - MAXAGE) {
+		syslog(LOG_ERR, "%s: too old, dropped; nothing changed",
+		    r->addr);
+		warnx("%s: a request too old to carry out was dropped, and "
+		    "the account told", r->addr);
+		notify(r, 0);
+		lost = 1;
 		goto done;
 	}
 	if (!new_ok(f[4], f[3], f[2])) {
@@ -376,6 +400,8 @@ done:
 	}
 	free(in);
 	close(fd);
+	if (!ok)
+		unlinkat(dfd, file, 0);
 	return ok;
 }
 
@@ -411,7 +437,9 @@ change_line(const char *line, struct request *rq)
 		return NULL;
 	}
 	if (crypt_newhash(rq->new, "bcrypt,a", new, sizeof(new)) != 0) {
-		warnx("%s: cannot make a hash", rq->addr);
+		warnx("%s: cannot make a hash; it will be tried again",
+		    rq->addr);
+		rq->retry = 1;
 		return NULL;
 	}
 	if (asprintf(&out, "%.*s:%s%s", (int)(colon - line), line, new,
@@ -480,7 +508,8 @@ rewrite(struct request *rq, size_t nrq)
 		return -1;
 	}
 	fclose(out);
-	if (changed > 0 && rename(tmp, passwd) == -1) {
+	if (changed > 0 && (failrename ? (errno = EIO, -1) :
+	    rename(tmp, passwd)) == -1) {
 		warn("%s", passwd);
 		changed = -1;
 	}
@@ -511,9 +540,13 @@ run(const char *path, char *const argv[])
 	return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
-/* The mail to the account, so that a change no one asked for is seen. */
+/*
+ * The mail to the account: that its password has changed, so that a
+ * change no one asked for is seen, or, if done is 0, that a change
+ * asked for could not be made, so that no one waits for it.
+ */
 static void
-notify(const struct request *r)
+notify(const struct request *r, int done)
 {
 	struct tm	*tm;
 	char		 date[64], day[32], month[64], when[128];
@@ -562,13 +595,25 @@ notify(const struct request *r)
 	    "To: <%s>\n", name, mailfrom, r->addr);
 	if (cc)
 		fprintf(f, "Cc: <%s>\n", mailcc);
-	fprintf(f, "Subject: Your e-mail password has been changed\n"
+	fprintf(f, "Subject: Your e-mail password has %sbeen changed\n"
 	    "Date: %s\n"
 	    "MIME-Version: 1.0\n"
 	    "Content-Type: text/plain; charset=utf-8\n"
 	    "Content-Transfer-Encoding: 8bit\n"
-	    "\n"
-	    "The password for %s was changed\n"
+	    "\n", done ? "" : "not ", date);
+	if (!done) {
+		fprintf(f,
+		    "Someone asked to change the password for %s,\n"
+		    "but the mail service could not do it. Nothing has changed:\n"
+		    "the old password still works.\n"
+		    "\n"
+		    "If it was you, please try again later.\n", r->addr);
+		if (h[0] != '\0')
+			fprintf(f, "If it still does not work, write to %s.\n",
+			    h);
+		goto sent;
+	}
+	fprintf(f, "The password for %s was changed\n"
 	    "on %s.\n"
 	    "\n"
 	    "If you changed it, there is nothing more to do. Your phones and\n"
@@ -576,9 +621,10 @@ notify(const struct request *r)
 	    "do.\n"
 	    "\n"
 	    "If you did not change it, someone else knows your password.\n",
-	    date, r->addr, when);
+	    r->addr, when);
 	if (h[0] != '\0')
 		fprintf(f, "Write to %s straight away, and say so.\n", h);
+sent:
 	fclose(f);
 	if (waitpid(pid, &status, 0) == -1 || !WIFEXITED(status) ||
 	    WEXITSTATUS(status) != 0)
@@ -598,11 +644,11 @@ main(int argc, char *argv[])
 			    NULL };
 	char		*kick[] = { "doveadm", "kick", NULL, NULL };
 	size_t		 n = 0, i;
-	int		 ch, gflag = 0, changed, status = 0;
+	int		 ch, gflag = 0, changed, stale, lfd, fd, status = 0;
 
 	now = time(NULL);
 #ifdef PIWAKAWAKA_TESTING
-	while ((ch = getopt(argc, argv, "C:K:P:S:c:d:gm:t:")) != -1) {
+	while ((ch = getopt(argc, argv, "C:K:P:RS:c:d:gm:t:")) != -1) {
 #else
 	while ((ch = getopt(argc, argv, "g")) != -1) {
 #endif
@@ -631,6 +677,9 @@ main(int argc, char *argv[])
 			break;
 		case 'm':
 			sendmail = optarg;
+			break;
+		case 'R':
+			failrename = 1;
 			break;
 		case 't':
 			now = strtoll(optarg, NULL, 10);
@@ -686,6 +735,20 @@ main(int argc, char *argv[])
 		    "one)", path);
 
 	/*
+	 * One run at a time, since requests stay in the spool until they
+	 * have been dealt with. A run that finds another still going
+	 * leaves the requests to it, or to the next minute's.
+	 */
+	if ((lfd = open(spooldir, O_RDONLY | O_DIRECTORY)) == -1)
+		err(1, "%s", spooldir);
+	if (flock(lfd, LOCK_EX | LOCK_NB) == -1) {
+		if (errno == EWOULDBLOCK)
+			return 0;
+		err(1, "%s", spooldir);
+	}
+	stale = faccessat(lfd, STALE, F_OK, AT_EACCESS) == 0;
+
+	/*
 	 * Requests, oldest name first does not matter: each is for one
 	 * account and checks its own current password. Half-written ones
 	 * start with a dot; those the CGI left behind are removed after a
@@ -706,38 +769,67 @@ main(int argc, char *argv[])
 		if (read_request(dirfd(d), de->d_name, sk, &rq[n]))
 			n++;
 	}
-	closedir(d);
 	explicit_bzero(sk, sizeof(sk));
-	if (n == 0)
-		return 0;
 
-	changed = rewrite(rq, n);
+	changed = n > 0 ? rewrite(rq, n) : 0;
 	for (i = 0; i < n; i++) {
-		/* A request is claimed when read, so a failure here loses it. */
+		/*
+		 * A request stays in the spool if the table could not be
+		 * written; the next run tries it again. If this one did
+		 * the change and dies before removing the file, the next
+		 * finds the current password wrong, and does no harm.
+		 */
 		if (changed == -1)
-			syslog(LOG_ERR, "%s: nothing changed, since %s could "
-			    "not be rewritten; the request is lost", rq[i].addr,
-			    passwd);
-		else if (!rq[i].matched)
-			syslog(LOG_NOTICE, "%s: no such login, nothing changed",
+			syslog(LOG_ERR, "%s: nothing changed yet, since %s "
+			    "could not be rewritten; it will be tried again",
+			    rq[i].addr, passwd);
+		else if (rq[i].retry)
+			syslog(LOG_ERR, "%s: nothing changed yet, since no "
+			    "hash could be made; it will be tried again",
 			    rq[i].addr);
+		else {
+			if (!rq[i].matched)
+				syslog(LOG_NOTICE, "%s: no such login, "
+				    "nothing changed", rq[i].addr);
+			if (unlinkat(dirfd(d), rq[i].file, 0) == -1)
+				warn("%s/%s", spooldir, rq[i].file);
+		}
 		drop(&rq[i]);
 	}
-	if (changed <= 0)
-		return changed == -1;
-
-	if (run(smtpctl, table) != 0) {
-		warnx("smtpctl update table passwd failed: smtpd still has "
-		    "the old passwords");
+	closedir(d);
+	if (changed == -1 || lost)
 		status = 1;
+
+	/*
+	 * A failure to tell smtpd is remembered in the spool, and the next
+	 * runs try again until it works: the table already has the new
+	 * hashes, and dovecot reads them from it straight away.
+	 */
+	if (changed > 0 || stale) {
+		if (run(smtpctl, table) != 0) {
+			warnx("smtpctl update table passwd failed: smtpd "
+			    "still has the old passwords; it will be tried "
+			    "again");
+			if ((fd = openat(lfd, STALE, O_WRONLY | O_CREAT |
+			    O_NOFOLLOW, 0600)) == -1)
+				warn("%s/%s", spooldir, STALE);
+			else
+				close(fd);
+			status = 1;
+		} else if (stale && unlinkat(lfd, STALE, 0) == -1)
+			warn("%s/%s", spooldir, STALE);
 	}
-	for (i = 0; i < n; i++) {
+	/*
+	 * done says only that a line was changed in the new table: if the
+	 * table could not then be put in place, nothing was.
+	 */
+	for (i = 0; i < n && changed > 0; i++) {
 		if (!rq[i].done)
 			continue;
 		syslog(LOG_INFO, "%s: password changed", rq[i].addr);
 		kick[2] = rq[i].addr;
 		run(doveadm, kick);	/* nobody logged in is not an error */
-		notify(&rq[i]);
+		notify(&rq[i], 1);
 	}
 	return status;
 }
