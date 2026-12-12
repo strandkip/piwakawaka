@@ -1411,7 +1411,7 @@ main(void)
 	if (strcmp(path, "/style.css") == 0)
 		respond(200, CACHE("text/css; charset=utf-8", 86400), NULL,
 		    STYLE);
-	if (strcmp(path, "/records") == 0) {
+	if (name_is == AUTOCONFIG && strcmp(path, "/records") == 0) {
 		records(&b, &c, domain);
 		respond(200, NOSTORE(TEXT), &b, NULL);
 	}
