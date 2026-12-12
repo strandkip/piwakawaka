@@ -355,6 +355,19 @@ check "helper: the next run carries it out" \
     grep -x "To: <ann@example.net>" "$PW/mail" >/dev/null'
 cp "$PW/before" "$PW/passwd"
 rm -f "$PW/smtpctl.log" "$PW/doveadm.log" "$PW/mail"
+seal "$now" ann@example.net 'old password ann' 'a new one for ann' a11
+H -R
+st=$?
+check "helper: a table not put in place, after the hash, claims no change" \
+    '[ "$st" -ne 0 ] && [ -e "$PW/spool/a11" ] && cmp -s "$PW/passwd" "$PW/before" &&
+    [ ! -e "$PW/mail" ] && [ ! -e "$PW/doveadm.log" ] &&
+    [ ! -e "$PW/smtpctl.log" ] && ! grep "password changed" "$PW/err" >/dev/null &&
+    [ ! -e "$PW/passwd.piwakawaka" ]'
+check "helper: and the next run carries it out" \
+    'H && [ ! -e "$PW/spool/a11" ] &&
+    "$PW/pwtool" check "a new one for ann" "$(hash_of ann@example.net)"'
+cp "$PW/before" "$PW/passwd"
+rm -f "$PW/smtpctl.log" "$PW/doveadm.log" "$PW/mail"
 seal "$now" ann@example.net 'old password ann' 'a new one for ann' a9
 H -P "$PW/no-passwd"
 check "helper: one still failing after ten minutes is dropped, and root told" \

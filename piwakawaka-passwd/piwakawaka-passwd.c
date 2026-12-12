@@ -128,6 +128,7 @@ static const char	*doveadm = "/usr/local/bin/doveadm";
 static const char	*sendmail = "/usr/sbin/sendmail";
 static time_t		 now;
 static int		 lost;	/* requests dropped as too old */
+static int		 failrename;	/* testing: the rename fails */
 
 static char		 mailfrom[256], mailcc[256], help[256], name[256];
 
@@ -507,7 +508,8 @@ rewrite(struct request *rq, size_t nrq)
 		return -1;
 	}
 	fclose(out);
-	if (changed > 0 && rename(tmp, passwd) == -1) {
+	if (changed > 0 && (failrename ? (errno = EIO, -1) :
+	    rename(tmp, passwd)) == -1) {
 		warn("%s", passwd);
 		changed = -1;
 	}
@@ -646,7 +648,7 @@ main(int argc, char *argv[])
 
 	now = time(NULL);
 #ifdef PIWAKAWAKA_TESTING
-	while ((ch = getopt(argc, argv, "C:K:P:S:c:d:gm:t:")) != -1) {
+	while ((ch = getopt(argc, argv, "C:K:P:RS:c:d:gm:t:")) != -1) {
 #else
 	while ((ch = getopt(argc, argv, "g")) != -1) {
 #endif
@@ -675,6 +677,9 @@ main(int argc, char *argv[])
 			break;
 		case 'm':
 			sendmail = optarg;
+			break;
+		case 'R':
+			failrename = 1;
 			break;
 		case 't':
 			now = strtoll(optarg, NULL, 10);
@@ -774,10 +779,14 @@ main(int argc, char *argv[])
 		 * the change and dies before removing the file, the next
 		 * finds the current password wrong, and does no harm.
 		 */
-		if (changed == -1 || rq[i].retry)
+		if (changed == -1)
 			syslog(LOG_ERR, "%s: nothing changed yet, since %s "
 			    "could not be rewritten; it will be tried again",
 			    rq[i].addr, passwd);
+		else if (rq[i].retry)
+			syslog(LOG_ERR, "%s: nothing changed yet, since no "
+			    "hash could be made; it will be tried again",
+			    rq[i].addr);
 		else {
 			if (!rq[i].matched)
 				syslog(LOG_NOTICE, "%s: no such login, "
@@ -810,7 +819,11 @@ main(int argc, char *argv[])
 		} else if (stale && unlinkat(lfd, STALE, 0) == -1)
 			warn("%s/%s", spooldir, STALE);
 	}
-	for (i = 0; i < n; i++) {
+	/*
+	 * done says only that a line was changed in the new table: if the
+	 * table could not then be put in place, nothing was.
+	 */
+	for (i = 0; i < n && changed > 0; i++) {
 		if (!rq[i].done)
 			continue;
 		syslog(LOG_INFO, "%s: password changed", rq[i].addr);
