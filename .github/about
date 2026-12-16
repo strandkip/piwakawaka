@@ -1,0 +1,12 @@
+# What this repository is and where it stands, for its GitHub
+# description and topics and for https://github.com/strandkip. Keep it
+# true: change it in the same pull request as the work that changes it.
+# The keys are described in tools/profile in strandkip/conventions.
+rank: 60
+description: The web side of a small mail host, for people who don't know what IMAP is: a front door at each mail domain, account set-up for phones and mail programs, and changing your own password.
+state: working
+note: In daily use on the maintainer's own mail host.
+agents: the web side of a small OpenBSD mail host (httpd and slowcgi, C):
+agents: a front door at each mail domain, Thunderbird autoconfig, PACC,
+agents: signed Apple configuration profiles, and self-service password
+agents: changes.
