@@ -91,9 +91,10 @@ on what the maintainer approves.
    compromised CGI cannot set anyone's password. It makes the new hash
    with crypt_newhash(3), rewrites `/etc/mail/passwd` under a lock,
    with its owner and mode, and atomically, then runs `smtpctl update
-   table passwd`, ends the account's open sessions with `doveadm
-   kick`, and mails the account to say that its password has changed
-   and whom to tell if that was not them.
+   table passwd`, has dovecot forget the old password with `doveadm
+   auth cache flush`, ends the account's open IMAP sessions with
+   `doveadm kick`, and mails the account to say that its password has
+   changed and whom to tell if that was not them.
 
 The one-minute wait is accepted for the sake of having no listener and
 no long-lived root process (the maintainer, 4 December 2026).

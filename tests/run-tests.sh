@@ -328,6 +328,8 @@ req -a "$IPHONE" example.org /setup \
 check "names are carried, encoded, to the profile link" \
     'has "/profile?address=jane%40example.org&amp;name=Jane+%3CDoe%3E" &&
     ! has "<Doe>"'
+check "the page shows the name the profile will carry" \
+    'has "from <strong>Jane &lt;Doe&gt;</strong>"'
 
 # Devices.
 for ua in "$IPHONE" "$IPAD" "$MAC"

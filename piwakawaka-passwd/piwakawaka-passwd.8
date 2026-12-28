@@ -57,8 +57,14 @@ writes the table again under a lock, by way of a new file with the
 same owner and mode renamed over the old, and runs
 .Ic smtpctl update table passwd .
 For each account changed, it runs
+.Ic doveadm auth cache flush ,
+so that dovecot does not go on taking the old password, and
 .Ic doveadm kick ,
-so that every session using the old password ends, and mails the
+so that every IMAP session using the old password ends.
+A session already sending mail through
+.Xr smtpd 8
+is not ended, and lasts until it closes.
+It then mails the
 account, from the
 .Ic mail-from
 setting, to say that its password has changed and, if the settings
