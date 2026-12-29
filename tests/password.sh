@@ -295,7 +295,8 @@ check "helper: the table keeps its mode" \
     [ ! -e "$PW/passwd.piwakawaka" ]'
 check "helper: smtpd is told" '[ "$(cat "$PW/smtpctl.log")" = "update table passwd" ]'
 check "helper: the account's sessions are ended, and a failure to is no error" \
-    '[ "$(cat "$PW/doveadm.log")" = "kick jane@example.org" ]'
+    '[ "$(cat "$PW/doveadm.log")" = "auth cache flush jane@example.org
+kick jane@example.org" ]'
 check "helper: the account is told" \
     'grep -x "ARGS -f postmaster@example.org -- jane@example.org" "$PW/mail" >/dev/null &&
     grep -x "To: <jane@example.org>" "$PW/mail" >/dev/null &&
@@ -404,6 +405,26 @@ check "helper: the next run tells smtpd, with nothing else to do" \
     [ "$(wc -l <"$PW/smtpctl.log")" -eq 3 ] &&
     [ "$(grep -c "^ARGS" "$PW/mail")" -eq 1 ]'
 check "helper: and then stops" 'H && [ "$(wc -l <"$PW/smtpctl.log")" -eq 3 ]'
+cp "$PW/before" "$PW/passwd"
+rm -f "$PW/smtpctl.log" "$PW/doveadm.log" "$PW/mail"
+# An empty hash is no password at all, not an empty one.
+echo "empty@example.net:" >>"$PW/passwd"
+seal "$now" empty@example.net '' 'a new one for empty' a12
+H
+check "helper: an account with no hash cannot be given a password" \
+    '[ ! -e "$PW/spool/a12" ] && [ -z "$(hash_of empty@example.net)" ]'
+# A table that cannot be written whole never replaces the good one. The
+# limit is on the size of a file, in blocks of 512 or 1024 bytes.
+cp "$PW/before" "$PW/passwd"
+awk 'BEGIN { while (n++ < 400) printf "# %070d\n", n }' >>"$PW/passwd"
+cp "$PW/passwd" "$PW/long"
+seal "$now" ann@example.net 'old password ann' 'a new one for ann' a13
+(trap '' XFSZ; ulimit -f 16; H) 2>/dev/null
+st=$?
+check "helper: a table cut short is not put in place" \
+    '[ "$st" -ne 0 ] && cmp -s "$PW/passwd" "$PW/long" &&
+    [ ! -e "$PW/passwd.piwakawaka" ]'
+rm -f "$PW/spool/a13"
 cp "$PW/before" "$PW/passwd"
 rm -f "$PW/smtpctl.log" "$PW/doveadm.log" "$PW/mail"
 printf 'half' >"$PW/spool/.half"

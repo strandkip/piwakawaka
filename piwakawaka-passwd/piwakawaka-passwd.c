@@ -81,6 +81,8 @@ crypt_checkpass(const char *pass, const char *hash)
 {
 	const char	*h;
 
+	if (hash != NULL && hash[0] == '\0' && pass[0] == '\0')
+		return 0;	/* as OpenBSD's does */
 	if (hash == NULL || strncmp(hash, "$2", 2) != 0)
 		return -1;
 	h = crypt(pass, hash);
@@ -431,7 +433,9 @@ change_line(const char *line, struct request *rq)
 	}
 	memcpy(old, colon + 1, hlen);
 	old[hlen] = '\0';
-	if (crypt_checkpass(rq->cur, old) != 0) {
+	/* crypt_checkpass(3) takes an empty password for an empty hash. */
+	if (old[0] == '\0' || rq->cur[0] == '\0' ||
+	    crypt_checkpass(rq->cur, old) != 0) {
 		syslog(LOG_NOTICE, "%s: current password wrong, nothing changed",
 		    rq->addr);
 		return NULL;
@@ -498,9 +502,9 @@ rewrite(struct request *rq, size_t nrq)
 			break;
 	}
 	free(line);
-	if (ferror(in) || fflush(out) == EOF || fchown(ofd, st.st_uid,
-	    st.st_gid) == -1 || fchmod(ofd, st.st_mode & 07777) == -1 ||
-	    fsync(ofd) == -1) {
+	if (ferror(in) || ferror(out) || fflush(out) == EOF ||
+	    fchown(ofd, st.st_uid, st.st_gid) == -1 || fchmod(ofd,
+	    st.st_mode & 07777) == -1 || fsync(ofd) == -1) {
 		warn("%s", tmp);
 		fclose(out);
 		unlink(tmp);
@@ -643,6 +647,8 @@ main(int argc, char *argv[])
 	char		*table[] = { "smtpctl", "update", "table", "passwd",
 			    NULL };
 	char		*kick[] = { "doveadm", "kick", NULL, NULL };
+	char		*flush[] = { "doveadm", "auth", "cache", "flush",
+			    NULL, NULL };
 	size_t		 n = 0, i;
 	int		 ch, gflag = 0, changed, stale, lfd, fd, status = 0;
 
@@ -827,7 +833,13 @@ main(int argc, char *argv[])
 		if (!rq[i].done)
 			continue;
 		syslog(LOG_INFO, "%s: password changed", rq[i].addr);
-		kick[2] = rq[i].addr;
+		/*
+		 * dovecot forgets the old password, if auth_cache_size has
+		 * it keep them, before its sessions end, so that none comes
+		 * back with it.
+		 */
+		flush[4] = kick[2] = rq[i].addr;
+		run(doveadm, flush);
 		run(doveadm, kick);	/* nobody logged in is not an error */
 		notify(&rq[i], 1);
 	}

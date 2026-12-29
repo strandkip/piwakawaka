@@ -1234,8 +1234,15 @@ apple_section(struct buf *b, const struct address *a, const char *name,
     int signedprofile)
 {
 	buf_puts(b, "<section>\n<h2>iPhone, iPad or Mac</h2>\n"
-	    "<p>Open this page on the device itself, in Safari, then:</p>\n"
-	    "<ol>\n"
+	    "<p>Open this page on the device itself, in Safari, then:</p>\n");
+	/* It came with the link, which someone else may have written. */
+	if (name[0] != '\0') {
+		buf_puts(b, "<p>Your mail will say it is from <strong>");
+		buf_esc(b, name);
+		buf_puts(b, "</strong>.\nIf that is not your name, "
+		    "<a href=\"/setup\">start again</a>.</p>\n");
+	}
+	buf_puts(b, "<ol>\n"
 	    "<li>Tap or click the button below. If asked whether to allow "
 	    "the\ndownload, say <strong>Allow</strong>.</li>\n"
 	    "<li>On an iPhone or iPad, open <strong>Settings</strong>. Near "
